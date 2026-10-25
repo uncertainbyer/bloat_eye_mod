@@ -24,9 +24,9 @@
   "variants": [
     {
       "name": "zh",
-      "publishedFileId": "0",
+      "publishedFileId": "3827076565",
       "expectedTitle": "Bloat Eye Maw Ring",
-      "descriptionMarker": "Bloat Eye Maw Ring",
+      "descriptionMarker": "黑色血激光环",
       "candidateDirectory": "dist/workshop-candidates/zh",
       "metadataFile": "metadata.xml",
       "previewFile": "preview.png"

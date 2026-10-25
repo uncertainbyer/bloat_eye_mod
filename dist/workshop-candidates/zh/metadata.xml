@@ -2,8 +2,8 @@
 <metadata>
     <name>Bloat Eye Maw Ring</name>
     <directory>bloat_eye_maw_ring</directory>
-    <id>0</id>
-    <description>Bloat Eye Maw Ring —— 充血怪的眼睛黑环
+    <id>3827076565</id>
+    <description>The eyes of The Bloat emit a Void Throat —— 充血怪的眼睛会发射黑环
 
 充血怪掉落的眼睛会发射虚空之喉（Maw of the Void）式黑色血激光环！
 The Bloat's detached eyes fire Maw of the Void style black brimstone rings!
@@ -21,6 +21,7 @@ The Bloat's detached eyes fire Maw of the Void style black brimstone rings!
   Fun mod, not balanced. Pure suffering and joy.
 - 基于原版黑环激光实体（brimstone ring laser），无自定义美术资源
   Built on the vanilla ring-laser entity. No custom art assets.</description>
-    <version>1.0.0</version>
+    <version>1.0.2</version>
     <visibility>Public</visibility>
+    <tag id="Bosses"/>
 </metadata>
