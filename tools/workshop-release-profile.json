@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "projectName": "bloat_eye_mod",
+  "projectRoot": "D:/dsh-workspace/bloat_eye_mod",
+  "evidenceDirectory": "artifacts/workshop-release",
+  "adapter": {
+    "id": "isaac-mod-uploader",
+    "configuration": {
+      "mainWindowTitle": "The Binding of Isaac: Afterbirth+ Mod Uploader",
+      "uploadTimeoutSeconds": 150
+    }
+  },
+  "policies": {
+    "requireCleanPushedHead": true,
+    "preserveRemotePreview": true
+  },
+  "hooks": [
+    {
+      "phase": "verify",
+      "executable": "pwsh",
+      "arguments": ["./tools/verify-workshop-candidates.ps1"]
+    }
+  ],
+  "variants": [
+    {
+      "name": "zh",
+      "publishedFileId": "0",
+      "expectedTitle": "Bloat Eye Maw Ring",
+      "descriptionMarker": "Bloat Eye Maw Ring",
+      "candidateDirectory": "dist/workshop-candidates/zh",
+      "metadataFile": "metadata.xml",
+      "previewFile": "preview.png"
+    }
+  ]
+}
