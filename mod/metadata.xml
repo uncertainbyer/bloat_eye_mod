@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Bloat Eye Maw Ring</name>
+    <directory>bloat_eye_maw_ring</directory>
+    <id>0</id>
+    <description>The Bloat's detached eye (68.11) fires Maw of the Void style black
+brimstone ring lasers. Green variant eye included.</description>
+    <version>1.0.0</version>
+    <visibility>Private</visibility>
+</metadata>
