@@ -1,5 +1,13 @@
 -- Bloat Eye Maw Ring — 充血怪(68.1)掉落的眼睛(68.11)发射 Maw of the Void 式黑色血激光环
 --
+-- v8 变更（用户需求）：
+--   - proximity 触发改为"起引信"：玩家进圈后延迟 0.1 秒（windupFrames=6帧）才发环，不再立即
+--   - detectRadius 80 → 90
+--
+-- v7 变更（用户需求）：
+--   - 新增 proximity 触发模式：玩家中心进入以眼睛为圆心、半径 80 的检测圈内就发环，冷却 3 秒
+--   - CFG.triggerMode 可切回 "timer"（旧的固定间隔模式）
+--
 -- v6 变更：
 --   - 眼睛发环时播放原版 Maw of the Void 音效（SoundEffect.SOUND_MAW_OF_VOID = 426，IsaacDocs 枚举查证）
 --
@@ -43,7 +51,11 @@ local EYE_TYPE, EYE_VARIANT = 68, 11
 -- 可调参数 ------------------------------------------------------------
 local CFG = {
     graceFrames    = 60,   -- 眼睛出生后的安全期（60帧=1秒）
-    intervalFrames = 300,  -- 发射间隔（300帧=5秒）
+    triggerMode    = "proximity", -- "proximity"=玩家进检测圈才发环；"timer"=固定间隔（旧行为）
+    detectRadius   = 90,   -- 检测圈半径（像素），v8 调至 90（黑圈起始半径 80）
+    windupFrames   = 6,    -- 起引信延迟：玩家进圈后等 6帧=0.1秒 再发环
+    cooldownFrames = 180,  -- 发环冷却（180帧=3秒，两种模式共用）
+    intervalFrames = 300,  -- [仅 timer 模式] 发射间隔（300帧=5秒）
     damage         = 2,    -- 碰撞伤害：2 = 一整颗红心（原版敌方硫磺火同款），1 = 半颗
     timeout        = 58,   -- 激光环存活时长（原版真圈实测 58 帧 ≈ 1 秒），半径线性收缩到 0
     radius         = 80,   -- 环起始半径（像素，原版真圈实测 80）
@@ -102,6 +114,17 @@ local function bloatInPhase2()
     return false
 end
 
+-- proximity 模式：任意玩家中心进入以眼睛为圆心的检测圈 → true
+local function playerInDetectRange(eye)
+    for i = 0, Game():GetNumPlayers() - 1 do
+        local p = Isaac.GetPlayer(i)
+        if p and (p.Position - eye.Position):Length() <= CFG.detectRadius then
+            return true
+        end
+    end
+    return false
+end
+
 -- 眼睛：出生登记（普通 68.11.0 与绿色 68.11.1 都会进来，SubType 不做硬匹配）
 mod:AddCallback(ModCallbacks.MC_POST_NPC_INIT, function(_, npc)
     if npc.Type ~= EYE_TYPE or npc.Variant ~= EYE_VARIANT then return end
@@ -121,12 +144,29 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
         d.lastState = npc.State
     end
 
-    d.ringCd = (d.ringCd or CFG.graceFrames) + 1
-    if d.ringCd >= CFG.intervalFrames then
-        -- 半血门未开时不重置计时：一旦 Bloat 掉到半血，下一帧立即补发
-        if (not CFG.halfHpOnly) or bloatInPhase2() then
-            d.ringCd = 0
-            shootRing(npc)
+    if CFG.triggerMode == "timer" then
+        d.ringCd = (d.ringCd or CFG.graceFrames) + 1
+        if d.ringCd >= CFG.intervalFrames then
+            -- 半血门未开时不重置计时：一旦 Bloat 掉到半血，下一帧立即补发
+            if (not CFG.halfHpOnly) or bloatInPhase2() then
+                d.ringCd = 0
+                shootRing(npc)
+            end
+        end
+    else
+        -- proximity 模式：玩家进圈 → 起引信 windupFrames 后发环（引信期间不再检测）
+        if d.fuse and d.fuse > 0 then
+            d.fuse = d.fuse - 1
+            if d.fuse == 0 then
+                d.ringCd = CFG.cooldownFrames
+                shootRing(npc)
+            end
+        else
+            d.ringCd = (d.ringCd or CFG.graceFrames) - 1
+            if d.ringCd <= 0 and ((not CFG.halfHpOnly) or bloatInPhase2())
+               and playerInDetectRange(npc) then
+                d.fuse = CFG.windupFrames
+            end
         end
     end
 end)
@@ -172,5 +212,6 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
     end
 end)
 
-log("loaded (v6: interval=%d frames, damage=%d, timeout=%d, radius=%d, rotSpd=%.1f, halfHpOnly=%s, sound=MAW_OF_VOID)",
-    CFG.intervalFrames, CFG.damage, CFG.timeout, CFG.radius, CFG.rotationSpd, tostring(CFG.halfHpOnly))
+log("loaded (v8: mode=%s, detectR=%d, windup=%d, cooldown=%d, damage=%d, timeout=%d, radius=%d, rotSpd=%.1f, halfHpOnly=%s)",
+    CFG.triggerMode, CFG.detectRadius, CFG.windupFrames, CFG.cooldownFrames, CFG.damage,
+    CFG.timeout, CFG.radius, CFG.rotationSpd, tostring(CFG.halfHpOnly))
