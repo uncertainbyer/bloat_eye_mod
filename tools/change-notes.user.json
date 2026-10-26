@@ -1,0 +1,4 @@
+{
+  "zh": "v1.1.0：眼睛新增近距离检测——玩家进入其检测圈（半径90）后 0.1 秒发环，冷却 3 秒；黑圈参数与 Maw 音效不变。",
+  "en": "v1.1.0: Proximity trigger — the eye now fires a ring 0.1s after you enter its detection radius (90); 3s cooldown. Ring params & Maw sound unchanged."
+}
