@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28，扫掠 v1.3.0 回退版待实测）
+# Bloat 拆分为两个独立 mod（2026-10-28 深夜：v1.3.0 回退版待实测；眼睛 v1.2.0 发布已预检就绪、因疑似 Steam 未启动中断，明天换会话续）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -10,7 +10,7 @@
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
 | 待解决 | ① 回退后回归实测（加载/门槛/预警线观感保持原样）② 线上眼睛 mod 与源码帧数不一致（§三·补二）③ 拆分成果未提交 git |
-| 创意工坊 | 条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) 线上 = **旧合并版的眼睛部分，与拆分源码不一致**（§三·补二）；扫掠 mod 尚未建条目 |
+| 创意工坊 | 眼睛条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) 线上 = v1.1.0；**v1.2.0（30fps 修正版）已预检就绪待发布**（§六·补）；扫掠 mod 尚未建条目（首发候选已备好，§六B） |
 | GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD=7aa3d1d |
 | 发布工程 | toolkit 全链路已实证；**扫掠 mod 需要新开工坊条目**（用户明确：不急） |
 
@@ -381,6 +381,30 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
   `tools\workshop-release-profile.json` 的 `variants` 追加一项（`candidateDirectory` 指向该目录、
   `publishedFileId` = 拿到的 ID、`expectedTitle` = "Bloat Brimstone Sweep"）→ 之后的更新走 toolkit，流程同 A
 - 候选目录还没建：`dist/workshop-candidates/sweep/`（main.lua + metadata.xml + preview.png ≥512x288）
+
+## 六·补 v1.2.0 发布中断现场（2026-10-28 00:41，新会话从这里续）
+
+**状态**：眼睛 mod v1.2.0 万事俱备——候选同步（30fps 修正版）、版本号、更新说明、
+git 门禁全过，**只读预检 PREFLIGHT=OK**（id=3827076565、预览图哈希一致）。
+`-Publish` 尝试 3 次全部中止在**上传器窗口焦点抢占失败**（在点击 Upload 之前，无重复发布风险）。
+
+**用户假设（很可能就是根因）**：Steam 客户端没开。ModUploader 依赖 Steam，客户端不在时
+窗口起不来/起错，焦点自然拿不到。**续做第一步：先启动 Steam 并登录。**
+
+**续做步骤**（新会话照抄）：
+1. 确认 Steam 已启动且在线；
+2. 清残留：`powershell "Get-Process ModUploader -EA SilentlyContinue | Stop-Process -Force"`；
+3. 若 github 断连，先跑 §五 的探测循环等窗口；
+4. 触发发布（用户在场且双手离开键鼠约 2 分钟）：
+   ```
+   pwsh -NoProfile -File D:/dsh-workspace/game-modding-toolkit/capabilities/publishing/steam-workshop/Invoke-WorkshopRelease.ps1 -ProjectProfile D:/dsh-workspace/bloat_eye_mod/tools/workshop-release-profile.json -Publish -ChangeNotesFile D:/dsh-workspace/bloat_eye_mod/tools/change-notes.user.json
+   ```
+5. 尾部若报"无法取得窗口焦点"再重试（先清残留进程）；报"发布后项目工作树发生变化"=
+   上传器回写版本号，是**成功尾声**——用证据目录 + Steam API `time_updated` 核实后
+   `git add -A && git commit && git push` 采纳收尾。
+
+**扫掠 mod 首发也排队中**：候选已全部备好（`dist/workshop-candidates/sweep/`：main.lua +
+metadata 1.0.0 + 预览图，§六B），同样需要 Steam 在线 + 手动 ModUploader 流程。
 
 ## 七、文件地图
 
