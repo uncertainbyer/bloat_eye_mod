@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Bloat Brimstone Sweep</name>
+    <directory>bloat_brimstone_sweep</directory>
+    <id>0</id>
+    <description>Bloat Brimstone Sweep —— 充血怪扫掠硫磺火
+
+充血怪本体新增扫掠硫磺火攻击：蓄力 1.5 秒后，粗硫磺火在 2 秒内扫过 150° 扇形。
+The Bloat gains a sweeping brimstone attack: after a 1.5s charge (red pulse + aim line), a thick brimstone beam sweeps a 150° arc in 2 seconds.
+
+【效果 Effect】
+- 空闲 8 秒后触发；触发有门槛——boss 待机且不在跳跃/攻击中才开始，不打断原版动作
+  Triggers after 8s of idle, and only while the boss is grounded and idle — never interrupts jumps or ongoing attacks
+- 蓄力期：全身红脉冲 + 细红预警光束指示扫掠起始方向
+  Charge: full-body red pulse + a thin red aim line marking the sweep start
+- 开火：粗硫磺火 2 秒扫过 150°，前 0.33 秒无伤害判定，之后一整颗红心
+  Fire: 150° sweep in 2s; no damage for the first 0.33s, then one full heart
+- 窗口内 boss 定身并保持张嘴动画，其他原版攻击被压制；窗口外原版行为完全保留
+  During the window the boss is pinned with its mouth animation and other vanilla attacks are suppressed; vanilla behavior is untouched outside the window
+
+【说明 Notes】
+- 独立 mod，不依赖其他 mod（可与 "Bloat Eye Maw Ring" 搭配使用）
+  Standalone mod, pairs well with "Bloat Eye Maw Ring"
+- 娱乐向，未做平衡。Fun mod, not balanced.
+- 基于原版激光实体，无自定义美术资源。Built on vanilla laser entities, no custom art.</description>
+    <version>1.0.0</version>
+    <visibility>Public</visibility>
+</metadata>
