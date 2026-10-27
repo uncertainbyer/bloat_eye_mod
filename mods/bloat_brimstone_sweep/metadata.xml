@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Bloat Brimstone Sweep</name>
+    <directory>bloat_brimstone_sweep</directory>
+    <id>0</id>
+    <description>The Bloat (68.1) gains a new independent attack: it freezes, charges
+for 1.5s with a red pulse and a warning laser, then sweeps a thick brimstone
+beam 150 degrees over 2s. All of the boss's other attacks are suppressed
+during the 3.5s window and fully restored afterwards.
+Standalone: does not require Bloat Eye Maw Ring.</description>
+    <version>1.3.0</version>
+    <visibility>Private</visibility>
+</metadata>
