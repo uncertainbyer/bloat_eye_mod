@@ -465,7 +465,7 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
     end
 end)
 
-log("loaded (v10a: eye[%s detectR=%d windup=%d cd=%d] | sweep[idle=%d charge=%d fire=%d arc=%d grace=%d dmg=%d anim=%s] | ring[dmg=%d t=%d r=%d] halfHpOnly=%s)",
+log("loaded (v10b: eye[%s detectR=%d windup=%d cd=%d] | sweep[idle=%d charge=%d fire=%d arc=%d grace=%d dmg=%d anim=%s] | ring[dmg=%d t=%d r=%d] halfHpOnly=%s)",
     CFG.triggerMode, CFG.detectRadius, CFG.windupFrames, CFG.cooldownFrames,
     CFG.sweepIntervalFrames, CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepArcDegrees,
     CFG.sweepGraceFrames, CFG.sweepDamage, CFG.sweepAnim,

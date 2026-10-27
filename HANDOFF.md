@@ -36,7 +36,7 @@
 **测完先别重启游戏**（log 每次启动重写），让我读或自己拷 `[bloateye]` 行。
 测试入口：控制台 `spawn 68.1`（注意 `spawn 68.11` 直出的眼睛会立即死亡，测眼睛必须实战）。
 
-1. **加载**：`loaded (v10a: ...)` 参数应含 `charge=45 fire=60 arc=150`（版本串是 v10a 字样，v10b 未升号，看参数即可）
+1. **加载**：`loaded (v10b: ...)` 参数应含 `charge=45 fire=60 arc=150`
 2. **钩子注册**：必须看到 `window enforce via MC_POST_UPDATE (after-AI)`；若见 `WARN: MC_POST_UPDATE missing` → 立即停下告诉我
 3. **压制钩子**：`suppress tears via POST_TEAR_INIT` + `suppress projectiles via POST_PROJECTILE_INIT`
 4. **扫掠触发**：boss 空闲 8 秒 → 定身张嘴+红脉冲 1.5 秒 + 细红预警线 → 日志 `sweep charge start`
