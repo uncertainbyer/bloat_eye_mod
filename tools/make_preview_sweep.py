@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """扫掠 mod 工坊预览图：暗红斜扫光束 + 红眼，1024x576。"""
 import math
+import random
 import sys
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -70,7 +71,6 @@ def glow_layer(ox, oy, angle_deg, length, width):
 
 
 def main():
-    import random
     img = radial_bg().convert("RGBA")
     ox, oy = W * 0.28, H * 0.42
     angle, length, width = 18, 640, 34
