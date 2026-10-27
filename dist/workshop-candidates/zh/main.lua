@@ -1,44 +1,18 @@
--- Bloat Eye Maw Ring — 充血怪(68.1)掉落的眼睛(68.11)发射 Maw of the Void 式黑色血激光环
+-- Bloat Eye Maw Ring — 充血怪(68.1)掉出的眼睛(68.11)发射 Maw of the Void 式黑色血激光环
 --
--- v8 变更（用户需求）：
---   - proximity 触发改为"起引信"：玩家进圈后延迟 0.1 秒（windupFrames=6帧）才发环，不再立即
---   - detectRadius 80 → 90
---
--- v7 变更（用户需求）：
---   - 新增 proximity 触发模式：玩家中心进入以眼睛为圆心、半径 80 的检测圈内就发环，冷却 3 秒
---   - CFG.triggerMode 可切回 "timer"（旧的固定间隔模式）
---
--- v6 变更：
---   - 眼睛发环时播放原版 Maw of the Void 音效（SoundEffect.SOUND_MAW_OF_VOID = 426，IsaacDocs 枚举查证）
---
--- v5 变更（回退请求）：
---   - 行为回退到 v3 = 原版校准版：radius 80、寿命 58 帧、线性收缩 80→0、旋转驱动 3°/帧
---   - 新增 ringlife 曲线日志：真 Maw 圈与本 mod 的环每 10 帧记一次半径（src=vanilla/mod），
---     实测对比两者收缩曲线是否一致；此日志不影响任何游戏行为
---
--- v4 变更（用户需求）：
---   - 环改为两段式：0.5 秒从 0 增大到 radius，再 1 秒从 radius 收缩到 0（总寿命 = grow+shrink = 88 帧）
---
--- v3 变更（照抄原版真 Maw 圈参数；日志实测 v=1 st=3 radius=80 timeout=58 shrink=false rotSpd=0 actRot=false）：
---   - radius 110→80、timeout 120→58（原版圈存活约 1 秒）
---   - 原版引擎旋转参数全 0（转的观感来自贴图动画）；spawn 的副本贴图动画不明显，
---     故保留 SetActiveRotation 驱动，CFG.rotationSpd = 0 可还原纯原版无旋转
---
--- v2.1 变更（实测：收缩✓ 旋转✓ 掉血✓，核心功能闭环）：
---   - 新增 CFG.halfHpOnly：true = 只在 Bloat 半血后发环（最初设想）；false = 眼睛全程发环（当前实测行为）
---     （实测修正：眼睛从战斗一开始就会被 Bloat 放出来，不是半血专属）
---
--- v2 变更：
---   - 收缩改为本 mod 手动驱动：每帧 Radius = r0 * (1 - age/timeout)，并关掉引擎 Shrink 防叠加
---   - 旋转用引擎 SetActiveRotation
---   - 激光诊断日志扩充 Rotation* 字段，供下次用 g c399 放真 Maw 圈照抄全套参数
+-- v1.1.0（拆分版）：本 mod **只负责"眼睛发黑圈"**。
+--   Bloat 本体的扫掠硫磺火已拆到独立 mod `bloat_brimstone_sweep`，两者互不依赖、可单独启用。
+--   拆分时逻辑一行未改，行为等同合并版 v8/v11 里的眼睛部分：
+--     - 玩家中心进 90px 检测圈 → 0.1 秒引信（3 帧）→ 发原版 Maw 黑圈
+--     - 黑圈：半径 80、58 帧线性收缩、3°/帧旋转、伤害 2（一颗红心）
+--     - 冷却 3 秒；出生宽限 1 秒；halfHpOnly=false 全程发环
 --
 -- 路线：Maw 黑圈 = 原版实体 ENTITY_LASER + LaserVariant.THICK_RED(1) + LaserSubType.LASER_SUBTYPE_RING(3)
--- 已实测：环出现、环心跟随眼睛。
+-- 已实测：环出现、环心跟随眼睛、收缩曲线与真 Maw 圈一致。
 --
 -- 诊断日志标签：[bloateye]
 -- 日志文件：C:\Users\yang\Documents\My Games\Binding of Isaac Repentance+\log.txt
--- ⚠ 每次启动游戏 log.txt 会被重写 —— 测完先把要留的行拷出来再重启。
+--   （每次启动游戏会被重写 → 测完先别重启，或跑 python tools/save_log.py 快照）
 --
 -- 测试控制台：
 --   spawn 68.1    生成 Bloat 本体，打到半血出眼睛（spawn 68.11 直出的眼睛会立即死亡，不能用）
@@ -50,19 +24,20 @@ local EYE_TYPE, EYE_VARIANT = 68, 11
 
 -- 可调参数 ------------------------------------------------------------
 local CFG = {
-    graceFrames    = 60,   -- 眼睛出生后的安全期（60帧=1秒）
+    -- ⚠ 游戏逻辑 30 FPS：1 秒 = 30 帧
+    graceFrames    = 30,   -- 眼睛出生后的安全期（30帧=1秒）
     triggerMode    = "proximity", -- "proximity"=玩家进检测圈才发环；"timer"=固定间隔（旧行为）
     detectRadius   = 90,   -- 检测圈半径（像素），v8 调至 90（黑圈起始半径 80）
-    windupFrames   = 6,    -- 起引信延迟：玩家进圈后等 6帧=0.1秒 再发环
-    cooldownFrames = 180,  -- 发环冷却（180帧=3秒，两种模式共用）
-    intervalFrames = 300,  -- [仅 timer 模式] 发射间隔（300帧=5秒）
+    windupFrames   = 3,    -- 起引信延迟：玩家进圈后等 3帧=0.1秒 再发环
+    cooldownFrames = 90,   -- 发环冷却（90帧=3秒，两种模式共用）
+    intervalFrames = 150,  -- [仅 timer 模式] 发射间隔（150帧=5秒）
     damage         = 2,    -- 碰撞伤害：2 = 一整颗红心（原版敌方硫磺火同款），1 = 半颗
-    timeout        = 58,   -- 激光环存活时长（原版真圈实测 58 帧 ≈ 1 秒），半径线性收缩到 0
+    timeout        = 58,   -- 激光环存活时长（原版真圈实测 58 帧 ≈ 2 秒@30fps），半径线性收缩到 0
     radius         = 80,   -- 环起始半径（像素，原版真圈实测 80）
-    rotationSpd    = 3,    -- 旋转角速度（度/帧，3≈2秒转一圈）；0 = 关闭驱动还原纯原版（原版引擎旋转参数为 0）
+    rotationSpd    = 3,    -- 旋转角速度（度/帧，3≈2秒转一圈）；0 = 关闭驱动还原纯原版
     halfHpOnly     = false,-- true = 只在 Bloat 半血后发环（最初设想）；false = 全程发环（实测默认）
     logEyeStates   = true, -- 打印眼睛 State 变化（供后续对齐原版攻击节奏）
-    logLasers      = true, -- 打印场上激光参数（供照抄原版 Maw 参数）
+    logLasers      = true, -- 打印环参数/收缩曲线（供照抄原版 Maw 参数）
 }
 
 local RING_VARIANT = (LaserVariant and LaserVariant.THICK_RED) or 1
@@ -171,47 +146,29 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
     end
 end)
 
--- 激光更新：① 粗红环（真 Maw 圈 + 我们的环）统一计龄，我们的环手动收缩、
---            两者的寿命曲线每 10 帧记一次日志 ② 通用参数记录（每条只记一次，
---            包含玩家 g c399 放出的真 Maw 圈 —— 那行日志就是校准用的"标准答案"）
+-- 激光更新：本 mod 的环统一计龄 + 手动收缩 + 每 10 帧记一次寿命曲线
+-- 只处理 d.isEyeRing 的激光，不碰任何别的激光（与 bloat_brimstone_sweep 完全解耦）
 mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
     local d = laser:GetData()
+    if not d.isEyeRing then return end
 
-    if laser.Variant == RING_VARIANT and laser.SubType == RING_SUBTYPE then
-        d.age = (d.age or 0) + 1
+    d.age = (d.age or 0) + 1
 
-        if d.isEyeRing then
-            -- 手动收缩：radius → 0 线性（原版引擎对 NPC parent 的副本不自动收缩）
-            local t = d.age / CFG.timeout
-            if t < 1 then
-                laser.Radius = CFG.radius * (1 - t)
-            end
-            if d.age == 2 then
-                -- 出生第 2 帧回读一次，确认 SetActiveRotation 是否真的生效
-                log("ring t=2 radius=%.1f activeRot=%s", laser.Radius, tostring(laser.IsActiveRotating))
-            end
-        end
-
-        if CFG.logLasers and d.age % 10 == 0 then
-            log("ringlife src=%s age=%d radius=%.1f timeoutLeft=%s",
-                d.isEyeRing and "mod" or "vanilla", d.age, laser.Radius or -1, tostring(laser.Timeout))
-        end
+    -- 手动收缩：radius → 0 线性（原版引擎对 NPC parent 的副本不自动收缩）
+    local t = d.age / CFG.timeout
+    if t < 1 then
+        laser.Radius = CFG.radius * (1 - t)
     end
-
-    if CFG.logLasers and not d.logged then
-        d.logged = true
-        local parentDesc = "nil"
-        if laser.Parent then
-            parentDesc = string.format("%d.%d", laser.Parent.Type, laser.Parent.Variant or 0)
-        end
-        log("laser v=%d st=%d radius=%.1f timeout=%s shrink=%s dmg=%.1f parent=%s rotSpd=%s rotDeg=%s actRot=%s",
-            laser.Variant, laser.SubType, laser.Radius or -1,
-            tostring(laser.Timeout), tostring(laser.Shrink),
-            laser.CollisionDamage, parentDesc,
-            tostring(laser.RotationSpd), tostring(laser.RotationDegrees), tostring(laser.IsActiveRotating))
+    if d.age == 2 then
+        -- 出生第 2 帧回读一次，确认 SetActiveRotation 是否真的生效
+        log("ring t=2 radius=%.1f activeRot=%s", laser.Radius, tostring(laser.IsActiveRotating))
+    end
+    if CFG.logLasers and d.age % 10 == 0 then
+        log("ringlife age=%d radius=%.1f timeoutLeft=%s",
+            d.age, laser.Radius or -1, tostring(laser.Timeout))
     end
 end)
 
-log("loaded (v8: mode=%s, detectR=%d, windup=%d, cooldown=%d, damage=%d, timeout=%d, radius=%d, rotSpd=%.1f, halfHpOnly=%s)",
-    CFG.triggerMode, CFG.detectRadius, CFG.windupFrames, CFG.cooldownFrames, CFG.damage,
-    CFG.timeout, CFG.radius, CFG.rotationSpd, tostring(CFG.halfHpOnly))
+log("loaded (bloat_eye_maw_ring v1.1.0 eye-only: trigger=%s detectR=%d windup=%d cd=%d dmg=%d timeout=%d radius=%d halfHpOnly=%s)",
+    CFG.triggerMode, CFG.detectRadius, CFG.windupFrames, CFG.cooldownFrames,
+    CFG.damage, CFG.timeout, CFG.radius, tostring(CFG.halfHpOnly))

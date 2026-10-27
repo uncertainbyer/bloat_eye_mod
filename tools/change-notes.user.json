@@ -1,4 +1,4 @@
 {
-  "zh": "v1.1.0：眼睛新增近距离检测——玩家进入其检测圈（半径90）后 0.1 秒发环，冷却 3 秒；黑圈参数与 Maw 音效不变。",
-  "en": "v1.1.0: Proximity trigger — the eye now fires a ring 0.1s after you enter its detection radius (90); 3s cooldown. Ring params & Maw sound unchanged."
+  "zh": "v1.2.0：节奏参数修正为真实秒数（引信 0.1 秒、冷却 3 秒、出生安全期 1 秒）；黑圈驱动只作用于本 mod 的环，不再影响场上其他激光；检测圈半径 90。",
+  "en": "v1.2.0: Timing fixed to real seconds (0.1s fuse, 3s cooldown, 1s spawn grace); ring driver now only affects this mod's rings; detection radius 90."
 }
