@@ -1,86 +1,427 @@
-# Bloat Eye Maw Ring 交接文档（2026-10-26 晚，v10b 待实测）
+# Bloat 拆分为两个独立 mod（2026-10-28，扫掠 v1.3.0 回退版待实测）
 
-> 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，
+> 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
 
 ## 一、现状速览
 
 | 事项 | 状态 |
-|---|---|
-| 玩法代码 | **v10b 已部署游戏目录，待实测**（源码未提交 git，见 §六） |
-| 创意工坊 | 条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) 线上版本 = v1.1.0（v8 玩法：眼睛环，无扫掠） |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD=7aa3d1d（v1.1.0 发布收尾） |
-| 发布工程 | toolkit 全链路已实证（DOCTOR/PREFLIGHT/PUBLISH 都跑通过一次）；v1.2.0 发布**等实测通过后再启动**（用户明确：不急） |
+| --- | --- |
+| 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
+| 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
+| 待解决 | ① 回退后回归实测（加载/门槛/预警线观感保持原样）② 线上眼睛 mod 与源码帧数不一致（§三·补二）③ 拆分成果未提交 git |
+| 创意工坊 | 条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) 线上 = **旧合并版的眼睛部分，与拆分源码不一致**（§三·补二）；扫掠 mod 尚未建条目 |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD=7aa3d1d |
+| 发布工程 | toolkit 全链路已实证；**扫掠 mod 需要新开工坊条目**（用户明确：不急） |
 
-## 二、v10b 玩法设计值
+## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
 
-### 眼睛（68.11，普通+绿变异）
+> ⚠ **原始日志已被 18:13 的游戏重启覆盖**（log.txt 每次启动重写）。快照目录里的
+> `log_20261027-181533.*` 是**重启后**的空会话（只有 5 行 loaded），不是本次测试数据。
+> 下面这些行是覆盖前抓下来的，已足够定论。
+
+**好消息：门槛对跳跃确实生效。** 18 次 `gate defer`、0 次跳跃中开窗口：
+```
+gate defer (anim) f=965  anim=JumpUp   state=6 vel=0.00
+gate defer (anim) f=995  anim=JumpDown state=7 vel=4.62
+gate defer (speed:1.63) f=2128 anim=Walk state=4 vel=1.63
+```
+
+**坏消息：4 次 `gate pass` 全部发生在 boss 正在攻击时**（说明"不打断动作"只解决了一半）：
+```
+gate pass f=1070 anim=Attack02    state=13 vel=0.10   → window end f=1175 state=13
+gate pass f=1419 anim=Attack02    state=13 vel=0.06   → window end f=1524 state=13
+gate pass f=2138 anim=AttackAlt02 state=10 vel=0.09   → window end f=2243 state=10
+gate pass f=2510 anim=Attack01    state=8  vel=0.08   → window end f=2615 state=8
+```
+
+**顺手拿到的真实枚举值（以后不用再猜了）**：
+
+| State | 动画 | 含义 |
+| --- | --- | --- |
+| 4 | Walk | 待机 / 走（唯一安全的开窗口时机） |
+| 6 | JumpUp | 起跳 |
+| 7 | JumpDown | 下落/落地 |
+| 8 | Attack01 | 攻击 1（76 帧） |
+| 10 | AttackAlt02 | 攻击 2（68 帧） |
+| 13 | Attack02 / AttackAlt01 | 喷硫磺火（57 / 68 帧） |
+
+**激光压制正常**：窗口内 `suppress boss laser (post-update) ... v=1 st=0 dmg=11.0 parent=68.1.0` 共 4 条，
+`WARN: unsuppressed laser` 0 条；`Error in "..." call` 0 条（日志里 3 条报错都来自 lucky_block / 原版 / Stats+）。
+**眼睛 mod** 正常：`ring spawned` / `ringlife` 成对，无异常。
+
+## 一·补二 Bloat 的 anm2 已找到（推翻旧结论）
+
+旧文档说"本地没解出 bloat 的 anm2，动画名靠猜"。**错**：官方解包目录里就有（REUSABLE-assets §1.1 的 `EXTRACTED`）：
+
+```
+E:\steam\steamapps\common\The Binding of Isaac Rebirth\extracted_resources\resources\gfx\068.001_the bloat.anm2
+```
+
+只有 **2 层**（`body` / `shadow`）+ 2 个 Null（`BloodGuide` / `OverlayEffect`），**9 个动画**：
+
+| 动画 | 帧数 | Loop | 备注 |
+| --- | --- | --- | --- |
+| Walk | 30 | true | 待机/走 |
+| Appear | 20 | false | 出场 |
+| Attack01 | 76 | false | 攻击 1 |
+| Attack02 | 57 | false | 喷硫磺火（state 13） |
+| JumpUp | 34 | false | 起跳 |
+| JumpDown | 67 | false | 下落 |
+| AttackAlt01 | 68 | false | 喷硫磺火变体（本 mod 强制播放的那个） |
+| AttackAlt02 | 68 | false | 喷硫磺火变体 |
+| Death | 74 | false | 死亡 |
+
+→ `CFG.gateBlockAnims = {"jump"}` 的猜测**恰好命中** `JumpUp`/`JumpDown`，不用改。
+→ 关键结论：**预警光束不在 anm2 里**（只有 body/shadow 两层）→ 它一定是实体激光，见 §三 v1.3.0。
+
+## 一·补三 v1.1.0 实测结论（2026-10-27 15:45）
+
+用户原话：「好像没有任何硫磺火闪一下了，蓄力时 boss 是整只红了。」
+
+日志（5 轮窗口，快照 `artifacts/logs/log_20261027-154453.txt`）：
+- `charge start` / `anim enforce` / `charge pulse` / `fired` 各 5 次，`window end` 4 次（最后一轮没打完）—— 配对正常
+- `suppress boss laser` 10 次、`unsuppressed laser` **0 次** → 原版硫磺火零泄漏
+- `loaded (v1.1.0: ... pulsePrio=3 pulseOff=0.55-1.00 aim=vanilla)` 参数正确
+
+## 二、两个 mod 的设计值
+
+### A. `bloat_eye_maw_ring` — 眼睛（68.11，普通+绿变异）发 Maw 黑圈
+
 - 玩家中心进眼睛 **90px 检测圈** → 0.1 秒引信（3 帧）→ 发原版 Maw 黑圈
 - 黑圈：半径 80、58 帧（≈2 秒）线性收缩、3°/帧旋转、伤害 2（一颗红心）
 - 冷却 3 秒（90 帧）；出生宽限 1 秒；`halfHpOnly=false` 全程发环
+- 只碰 `d.isEyeRing` 的激光，不碰任何别的激光 → 与扫掠 mod 零耦合
+- 日志标签 `[bloateye]`
 
-### Bloat 本体（68.1）扫掠 = 独立新增攻击，**原版硫磺火零干预**
-- 触发：空闲计时 8 秒（240 帧）
-- 蓄力 1.5 秒（45 帧）：强红脉冲（colorize 0.45~0.8）+ THIN_RED 细红预警光束实时指向扫掠起始角
+### B. `bloat_brimstone_sweep` — Bloat 本体（68.1.x）扫掠硫磺火
+
+- **认 68.1.0（普通）与 68.1.1（绿色变体）**：绿色只是 SubType 不同、Variant 仍是 1，
+  判定统一走 `isBloatBody()`（只比 Type+Variant，SubType 放行）
+- 触发：空闲计时 8 秒（240 帧）；**v1.2.0 加门槛**——必须"动画不含 jump + 速度≤0.1 + 场上无 boss 激光"
+  才开窗口，否则顺延一帧重试（`sweepGate()`，参数在 `CFG.gate*`）
+- 蓄力 1.5 秒（45 帧）：**全身变红**（tint 压到 (1,0.10,0.10) + 红通道叠加 0.55~1.00 脉动，fadeout=false）
+  + 预警线（THIN_RED 实体激光 + POST_RENDER 自绘细红线，`aimLineStyle="vanilla"`）
 - 开火：粗硫磺火 **2 秒（60 帧）扫 150°**；起始角=目标在 boss 左侧则指向角−75° 起始顺时针扫、右侧镜像（目标方向恒为扇形中轴）
 - 伤害：生成后 0.33 秒（10 帧）无伤害，之后一整颗红心
 - 扫掠窗口（蓄力+开火共 3.5 秒）内：
   - **钉死 Position**（蓄力起点）+ 速度清零
-  - 自管时间轴强制播放 **Attack01**（每帧 Play(reset)+SetFrame(animT)，AI 插手改不了帧；76 帧播完停末帧=张嘴保持）
-  - 压制 boss 其他原版攻击：tear/projectile（POST_TEAR_INIT/POST_PROJECTILE_INIT 判 SpawnerEntity）、吐眼（NPC_INIT）、原版硫磺火（LASER_UPDATE 先清伤害再移除）——**生成瞬间即清**
+  - 自管时间轴强制播放 **AttackAlt01**（每帧 Play(reset)+SetFrame，AI 插手改不了帧；蓄力 0~7 帧、开火循环 8~57 帧）
+  - 压制 boss 其他原版攻击：tear/projectile（POST_TEAR_INIT/POST_PROJECTILE_INIT）、吐眼（NPC_INIT）、
+    **任何 boss 激光**（`killBossLaser` = 伤害清零 + alpha 归零 + Remove，且 `MC_POST_UPDATE` 再全量清扫一次）
 - **窗口外原版行为零干预**
+- 只认 68.1.x，不碰 68.11 → 不会误伤眼睛的 Maw 环
+- 日志标签 `[bloatsweep]`
 
-## 三、明日测试清单（每项附日志判据）
+## 三、拆分 + 本次修的 bug
 
-日志：`C:\Users\yang\Documents\My Games\Binding of Isaac Repentance+\log.txt`
-**测完先别重启游戏**（log 每次启动重写），让我读或自己拷 `[bloateye]` 行。
-测试入口：控制台 `spawn 68.1`（注意 `spawn 68.11` 直出的眼睛会立即死亡，测眼睛必须实战）。
+### v1.3.0（2026-10-27 18:20，仅扫掠 mod；待实测）
 
-1. **加载**：`loaded (v10b: ...)` 参数应含 `charge=45 fire=60 arc=150`
-2. **钩子注册**：必须看到 `window enforce via MC_POST_UPDATE (after-AI)`；若见 `WARN: MC_POST_UPDATE missing` → 立即停下告诉我
+| 项 | 改动 | 依据 |
+| --- | --- | --- |
+| **门槛补 State 黑名单** | `CFG.gateBlockStates = {6,7,8,10,13}`，只放行 4(Walk) 与未知状态；`gate defer` 多一种原因 `(state)` | v1.2.0 实测 4/4 次 gate pass 都在攻击状态 |
+| **预警线改回原版光束** | `aimLineStyle="vanilla"` 现在 = **只留引擎 THIN_RED 激光，不自绘**（原来还叠了两道 `Isaac.RenderLine` 硬边直线，把激光质感盖掉了）；想看辉光改 `"glow"`；`"off"` 完全不画 | 用户反馈"细红线不像原版" |
+| **预警线参数回读** | 开窗口时打 `aim spawn v=.. st=.. radius=.. maxdist=.. timeout=.. dmg=..` | 确认这条激光真实参数 |
+| **原版激光参数捕获** | 新增 `CFG.logForeignLasers`：每条非本 mod 激光**只记一次** `laser v=.. st=.. radius=.. maxdist=.. len=.. timeout=.. dmg=.. parent=.. spawner=..` | REUSABLE §4.7「参数校准标准答案法」：让原版 Bloat 打一发，日志就是标准答案 |
+
+**关于"原版喷硫磺火前的光束"的判断链**（下次若观感仍不对，按这个继续查）：
+1. anm2 只有 body/shadow 两层 → 预警线**不是** boss 自己画的，只能是实体；
+2. 本 mod 一直用的 `LaserVariant.THIN_RED` 就是引擎画"细红光束"的那支；
+3. 所以"不像原版"的最可能原因是**自绘 RenderLine 盖在上面** → v1.3.0 已去掉；
+4. 若去掉后仍不像 → 看下次日志里的 `laser v=..` 行（原版打硫磺火时会自动记），
+   把它和 `aim spawn v=..` 对比，variant/subtype/radius/maxdist 差在哪就改哪。
+
+`metadata.xml` 版本 1.2.0 → **1.3.0**。校验：`CHECK-LUA=OK` + lupa `SYNTAX OK`；
+已部署（md5 `2519c220…`）。**Lua 要重启游戏才生效 —— 18:13 那次重启加载的是 v1.2.0。**
+
+### v1.2.0（2026-10-27 17:15，仅扫掠 mod；已实测）
+
+| 项 | 改动 | 文件位置 |
+| --- | --- | --- |
+| **P0 触发打断动作** | 新增 `sweepGate()` 三道门槛 + `gate pass/defer` 日志（详见 §三·补） | `main.lua` NPC_UPDATE 的 else 分支 |
+| P3 崩溃隐患 | `fireSweep` 里 `EntityLaser.ShootAngle` 返回 nil 时判空并 abort 窗口（原代码直接 `laser.Parent` 会抛错） | `fireSweep` |
+| P3 无主光束 | 激光 `GetData().owner` 记归属；boss 死亡/消失后该光束立刻清伤害 + Remove | `fireSweep` + POST_LASER_UPDATE |
+| P3 首轮少一帧 | `sweepIdle` 首次初始化单独赋值（原写法 `(d.sweepIdle or 240) - 1` 实为 239 帧） | NPC_UPDATE |
+
+`metadata.xml` 版本 1.0.0 → **1.2.0**（该 mod 还没有工坊条目，不影响线上）。
+校验：`tools/check_lua.py` → `CHECK-LUA=OK`（块配平 97/97）；lupa 真编译 → `SYNTAX OK`。
+已部署到游戏目录，md5 与源码一致（`2e02da63…`）。**Lua 需重启游戏才生效。**
+
+### v1.1.0 扫掠 mod 修复（2026-10-27 傍晚实测反馈）
+
+用户反馈三条：
+1. 「68.1 也要认 68.1.1，那是充血怪的绿色变体」
+2. 「还是有几帧会喷左右硫磺火」
+3. 「蓄力时能让 boss 全身变红吗」「预警光束改成原版喷硫磺火前那种」
+
+对应改法：
+
+| 反馈 | 根因 / 现状 | v1.1.0 改法 |
+| --- | --- | --- |
+| 68.1.1 | 绿色变体只是 **SubType=1**、Variant 仍是 1，原判定 `Variant==1` 其实已覆盖；但日志只打 `Type.Variant`，看不出区别 | 抽出 `isBloatBody()` 显式放行任意 SubType；日志改成 `Type.Variant.SubType`（如 `68.1.1`）可核对 |
+| 几帧短硫磺火 | 日志实锤：`fired f=688` 后第 4 帧 `suppress boss laser f=692` —— 激光在**被清掉之前已经渲染了 1~2 帧**。原版 AI 定身也照样"看到就开火"，且激光可能在本帧晚于激光更新才生成 | `killBossLaser()` = 伤害清零 + **alpha 归零** + Remove；并在 `MC_POST_UPDATE`（渲染前最后一道）再做一次 `purgeBossLasers()` 全量清扫 |
+| 全身变红 | 原来 tint (1,0.35,0.35) + offset 0.45~0.8 + `fadeout=true`（被引擎淡掉，发灰） | tint 压到 **(1,0.10,0.10)**、红通道叠加 **0.55~1.00** 脉动、**fadeout=false**（每帧满强度） |
+| 预警光束 | 原来自绘三层辉光（9px 外发光），比原版预警粗 | 默认 `aimLineStyle="vanilla"`：只留一条 1~2px 细红线，仿原版硫磺火预警；想看回辉光改 `"glow"` |
+
+### v1.0.0 拆分（同一天早些时候）
+
+用户要求「扫射光束做成单独的 mod，与眼睛发射黑圈解耦」。两个 mod 各自 `RegisterMod`、各自 CFG、各自回调，
+可单独启用/停用；工坊也是两个独立条目。
+
+### v1.0.0 修掉的 bug：窗口内仍会喷出"短命硫磺火"
+1. **v11.1 的 `preWindow` 放生逻辑是改错的**：原版硫磺火常在蓄力前 1~2 帧刚喷出来，
+   放生后它在窗口内活 38 帧 → 玩家看到"短命硫磺火"。日志 `preLasers=2` 出现过 2 次，正好对应"有时候"
+2. **归属判定只认 `SpawnerEntity or Parent` 中的一个**，两者不一致会漏判
+
+改法：窗口开始一律清除 boss 已有激光（`clearedLasers=N`）+ 归属判定同时查 `SpawnerEntity` 与 `Parent`
++ 兜底诊断 `WARN: unsuppressed laser in window ... parent=.. spawner=..`
+
+### v11 那轮的成果（保留）
+- 动画 **AttackAlt01**：anm2 逐帧渲染实证 + 原版硫磺火实测一致（原版发射瞬间 `bossAnim=AttackAlt01@12` / `AttackAlt02@12`）
+- Attack01 后半段是"双手捂嘴"，观感不是喷火，已否决
+- 脉冲 priority=3（1 会被原版 AI 的染色盖掉）
+- 预警线自绘（THIN_RED 实体激光会被粗硫磺火挡住）
+- `HEAD_OFFSET` (0,-26) 对齐嘴巴
+
+动画对比图：`artifacts/anim_compare_v11.png`；逐帧全表 `artifacts/anim_*.png`  
+重新生成：`python tools/render_bloat_anims.py`
+
+## 三·补四 v1.3.0 实测全通过 + v1.3.1 预警线调形（2026-10-27/28）
+
+**v1.3.0 实测结论（日志判据全绿）**：
+- **门槛黑名单生效**：4 次 `gate pass` state 全为 4（Walk）；defer 正确拦下 state 8×5、13×2
+- **扫掠全流程成套**：charge start（clearedLasers=0）→ aim spawn → fired（150° 两种方向都转过）→ damage on（age=10）→ window end
+- **压制零泄漏**、零报错；眼睛 mod 13 圈正常
+
+**Q2 诊断实锤（预警线不像原版的根因）**：foreignLog 捕获的 6 条原版激光**全部是
+v=1 st=0 radius=80 timeout=38 dmg=11 的攻击本体（2 条/次 × 3 次）——原版 Bloat 硫磺火
+没有独立预警实体**（wiki 同记 not telegraphed）。用户记忆中的"原版预警激光"=
+**brimstone 蓄力线通用视觉**（玩家 Brimstone / Monstro II / Krampus 的蓄力态），
+不是 THIN_RED（v=2 是另一贴图家族）。另：我们的预警线没设 MaxDistance → 细红线横贯全房，
+与"嘴里一小截"观感全然不同。anm2 佐证：`007.001_thick red laser.anm2` 只有
+`LargeRedLaser` 一个 4 帧循环动画，蓄力动画不在激光 anm2 里。
+
+**v1.3.1 改法**（metadata 1.3.0→1.3.1，md5 `27e5f9cb…` 已部署）：
+- `aimMaxDistance=180`：限长，从嘴里伸出一小截
+- `aim:SetColor(暗红 (0.45,0.05,0.05), -1, prio=3, false, false)`：brimstone 质感
+
+**标准答案捕获法**（要精确复刻就照这个来）：让参照物打一发，foreignLog 自动记参数——
+`g c118`（玩家 Brimstone 蓄力放一发）/ `spawn 64`（Monstro II）/ `spawn 66`（Krampus）。
+日志 `laser v=.. st=.. radius=.. maxdist=.. dmg=..` 即那条光束真实参数，照抄进 aim spawn。
+
+**v1.3.1 已回退（2026-10-28，用户对比后拍板）**：限长 180 + 暗红 tint 全部撤掉，
+预警线回到 v1.3.0 原样（纯 THIN_RED、不限长）；metadata 1.3.1→**1.3.0**，已部署（md5 `b7ac52a7…`）。
+诊断结论（原版无独立预警实体、蓄力线属另一贴图家族）留档在 §三·补四 与代码注释里，
+将来若重启调形按"标准答案捕获法"走。
+
+## 三·补一 定时触发打断 boss 动作 → v1.2.0 门槛实测有效，v1.3.0 补 State 黑名单（已实测通过）
+
+**用户描述（2026-10-27 15:45）**：
+「现在这个扫掠光束动作是定时触发的吗，这打断了 boss 做其他动作。比如说 boss 要起跳时发射了扫掠，
+扫掠结束时 boss 会继续刚刚未完成的起跳动作而从天上掉下来。」
+
+**确认：是定时触发。** `CFG.sweepIntervalFrames = 240`（8 秒），从上一次窗口结束起算；
+到点且场上有玩家就无条件 `startCharge()`，不看 boss 当前在干什么。
+
+**根因（比原来记的更准）**：不是"AI 没暂停"这么笼统，而是**冻结了错误的高度**。
+`startCharge` 里 `d.frozenPos = Vector(boss.Position.X, boss.Position.Y)` 抓的是**触发当帧**的位置；
+若此刻 boss 正在上升段，整段 3.5 秒窗口都把它钉在半空，窗口结束 AI 续跳的下落段照走 → "从天上掉下来"。
+AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置不改高度**才是可见症状的直接来源。
+
+**v1.2.0 改法（原方案 A）**：新增 `sweepGate()`，三个条件全过才开窗口，任一不过就
+`d.sweepIdle = 1` 顺延一帧重试（**不重置 240 帧**，否则可能一直等不到）：
+
+| 条件 | 判定 | 目的 |
+| --- | --- | --- |
+| 动画不是跳跃 | `GetAnimation()` 小写后不含 `"jump"`（`CFG.gateBlockAnims` 可加） | 挡住起跳/下落 |
+| **State 不在黑名单**（v1.3.0 加） | `State` 不在 `CFG.gateBlockStates = {6,7,8,10,13}` | 挡住正在进行的攻击 |
+| 速度≈0 | `Velocity:Length() <= CFG.gateMaxSpeed`（0.1） | 挡住冲刺/移动中 |
+| 没有 boss 激光 | 场上无 `bossOwner()` 归属的活跃激光（排除自己的 `isSweep`/`isAim`） | 避免"原版硫磺火喷到一半被打断" |
+
+诊断日志：
+- `gate pass f=.. anim=.. state=.. vel=..` —— 开窗口时的真实动画名/State
+- `gate defer (anim|state|speed:x|boss-laser) f=.. anim=.. state=.. vel=..` —— 被挡下时的状态（30 帧节流）
+- `window end f=.. anim=.. state=..` —— 窗口结束时 boss 停在什么动画
+
+**v1.3.0 更新**：State 黑名单就是按 v1.2.0 实测的枚举表（§一·补一）加的；
+`"jump"` 动画名已用 anm2（§一·补二）证实就是 `JumpUp`/`JumpDown`，不用改。原方案 B/C 暂不做。
+
+## 三·补二 线上眼睛 mod ≠ 拆分源码（重要，之前文档记错了）
+
+旧文档写"眼睛 mod 眼环逻辑未动""线上 = 拆分后的眼睛 mod"。**diff 后发现都不是**：
+
+| 参数 | `dist/workshop-candidates/zh`（线上，metadata 1.1.1） | `mods/bloat_eye_maw_ring`（30fps 修正版） |
+| --- | --- | --- |
+| graceFrames | 60（**2 秒**） | 30（1 秒） |
+| windupFrames | 6（**0.2 秒**） | 3（0.1 秒） |
+| cooldownFrames | 180（**实际 6 秒**，注释按 60fps 写的"3秒"） | 90（3 秒） |
+| intervalFrames | 300（10 秒） | 150（5 秒） |
+| 环驱动 | 按 Variant+SubType 收**场上所有**环激光 | 只驱动自己的环（`if not d.isEyeRing then return end`） |
+| loaded 日志 | `v8:` 格式 | `bloat_eye_maw_ring v1.1.0 eye-only:` |
+
+**结论**：线上玩家实际体验是"引信 0.2 秒、冷却 6 秒、安全期 2 秒"，与设计值（0.1/3/1 秒）差一倍；
+且线上版会把场上任何 RING 激光都拿来自动收缩驱动。
+
+**要同步就得发 v1.2.0**：§六A 流程不变（版本号按"采纳回写为准"来）。
+发布前先定夺一件事：**以 30fps 修正版为准**（推荐，注释自洽）还是把源码改回线上值。
+
+## 三·补三 工程债（对照 REUSABLE-assets 核出来的）
+
+1. **git 未提交**：`mods/` 未跟踪、`mod/` 已删、`HANDOFF.md`/`tools/check_lua.py` 已改、
+   `render_bloat_anims.py`/`save_log.py` 未跟踪 → **发布门禁（工作树干净 + HEAD 已推）过不了**。
+   建议 3 个 commit：① 拆分（mods/ + 删 mod/ + check_lua 改造）② 新工具 ③ v1.2.0/v1.3.0。
+   另：HANDOFF 旧文写"远端 HEAD=7aa3d1d"，但本地 `origin/main` 已指 `34dd6e7`（v10b 两笔）——
+   27 日 github 连不上没法 `ls-remote` 核实，下次网络通时对一下。
+2. **扫掠 mod 首发不能走 toolkit**（与 §六B 旧描述冲突）：REUSABLE §4.8 明确
+   "工具链**只支持更新已有条目**，**首发必须手动**跑 ModUploader.exe（Load metadata → preview →
+   notes → Upload → 从网址拿 ID，上传器回写真 ID 后再交给 toolkit 管理）"。
+   §六B 里"`publishedFileId` 留空由上传器分配"指的就是这条手动路线，不是 `-Publish` 一键直达。
+3. **REUSABLE-assets 已大更新，别再用旧路径**：原版资源首选
+   `E:\steam\steamapps\common\The Binding of Isaac Rebirth\extracted_resources\`
+   （含 `resources/` 12,510 + `resources-dlc3/` 4,159）——本文 §一·补二 的 bloat anm2 就是这么找到的。
+   查文件用 `johnny_mod/tools/find_asset.py <关键字>`，DLC3 也在里面。
+4. **save_log.py 过滤标签已修**：旧版打印文案是 "bloateye lines"（其实过滤的是 `[bloat`，
+   两个 mod 都收），已改成 "bloat lines"。另注意：**快照必须在重启游戏之前做**——
+   本次 v1.2.0 测试的 185 行日志就是被 18:13 的重启覆盖掉的，好在覆盖前已把关键行抄进 §一·补一。
+
+## 四、下次测试清单
+
+> ⚠ **先重启游戏**：现在运行中的进程加载的还是 v1.2.0，v1.3.0 已部署但没生效。
+> ⚠ **测完第一时间 `python tools/save_log.py`**（本次 v1.2.0 的 185 行日志就是这么被覆盖丢的）。
+
+日志：`C:\Users\yang\Documents\My Games\Binding of Isaac Repentance+\log.txt`  
+**测完先别重启游戏**（log 每次启动重写），或先跑 `python tools/save_log.py` 快照。  
+测试入口：控制台 `spawn 68.1`（`spawn 68.11` 直出的眼睛会立即死亡，测眼睛必须实战）。
+
+1. **两个 mod 都加载**：应同时看到
+   - `[bloateye] loaded (bloat_eye_maw_ring v1.1.0 eye-only: ...)`
+   - `[bloatsweep] loaded (v1.3.0: sweep[... aim=vanilla] gate[... states=6,7,8,10,13] foreignLog=true)`
+   若还是 `v1.2.0` → 游戏没重启，v1.3.0 没加载
+2. **钩子注册**：`window enforce via MC_POST_UPDATE (after-AI)`；若见 `WARN: MC_POST_UPDATE missing` → 立即停下告诉我
 3. **压制钩子**：`suppress tears via POST_TEAR_INIT` + `suppress projectiles via POST_PROJECTILE_INIT`
-4. **扫掠触发**：boss 空闲 8 秒 → 定身张嘴+红脉冲 1.5 秒 + 细红预警线 → 日志 `sweep charge start`
-5. **扫掠执行**：粗硫磺火 2 秒扫 150° → `sweep fired a0=... dir=...`；0.33 秒后开始掉血 → `sweep damage on (age=10 ...)`
-6. **窗口表现（v10b 核心验证点）**：全程站桩+张嘴不破功；窗口结束后原版硫磺火/弹幕/吐眼一切如常
-7. **眼睛**：靠近 90px 触发、0.1 秒后黑圈、3 秒冷却体感
+4. **动画回读**：每次蓄力第一帧 `anim enforce AttackAlt01@0 (want AttackAlt01)`
+5. **脉冲回读**：蓄力第 20 帧 `charge pulse color=(1.00,0.10,0.10,1.00) off=(0.5x~1.00,0.00,0.00)`
+6. **扫掠触发**：`gate pass f=.. anim=.. state=.. vel=..` → `charge start f=... clearedLasers=N`
+   → `aim spawn v=.. st=.. radius=.. maxdist=.. timeout=..` → `fired f=... a0=.. dir=..`
+   → `damage on f=...` → `window end f=.. anim=.. state=..`
+   这一套应成套出现（蓄力 45、开火 60、间隔 240）
+6.5. **门槛回归（v1.3.0 重点）**：
+   - `gate pass` 的 **state 应该全部是 4**（Walk）或没见过的值；再出现 8/10/13 就是黑名单没生效
+   - boss 起跳/攻击时应看到 `gate defer (anim)` / `gate defer (state)` / `gate defer (speed:..)`
+7. **核心回归点**：扫掠全程**不应再出现任何原版硫磺火**。若还有，日志里会出现
+   `suppress boss laser (post-update) ...`（我们清掉了）或
+   `WARN: unsuppressed laser in window ...`（漏判，请把这行发我）
+8. **预警光束观感（本次的主要诉求）**：默认 `aimLineStyle="vanilla"` = **只有引擎自己的 THIN_RED 激光**，
+   不再有那两道自绘直线。对比"原版充血怪喷硫磺火前"那条光束：
+   - 一致 → 收工
+   - 还是不像 → **让 boss 用原版硫磺火打一发**，日志里 `laser v=.. st=.. radius=.. maxdist=.. len=.. timeout=.. dmg=..`
+     就是原版光束的标准答案，把它和 `aim spawn v=..` 那行一起发我，照抄参数即可
+   - 完全看不见 → 先把 `aimLineStyle` 改 `"glow"` 应急（自绘辉光回来了），再发我日志
+9. **原版激光捕获**（v1.3.0 新增，`foreignLog=true`）：日志里会出现 `laser v=.. st=.. ...` 行，
+   一条激光一行。把 boss 打出的硫磺火/眼睛黑圈相关的都留给我 —— 用于校准参数
+10. **解耦验证**：只启用扫掠 mod（关掉眼睛 mod）→ 扫掠正常、没有黑圈；反之亦然
+11. **眼睛**：靠近 90px 触发、0.1 秒后黑圈、3 秒冷却体感
+12. **无主光束回归**：把 boss 打到剩一丝血，在扫掠窗口内击杀 → 光束应**立刻消失**（v1.2.0 的 `d.owner` 清理）
 
-### 已知待验证风险（实测后可能一行参数微调）
-- Attack01 是否观感="向下喷硫磺火的张嘴动画"（anm2 图层游程推断，非看图确认）→ 不对就改 `CFG.sweepAnim`（备选 Attack02 / AttackAlt01 / AttackAlt02）
-- 150° 扇面体感是否过宽
-- 脉冲可见度（0.45~0.8 colorize）
-- Attack01 停末帧 2 秒是否显僵 → 可改循环播放（sweepEnforce 里 animT 取模）
+### 待确认点
+- **红脉冲是否每次都可见**（priority=3 是否真抢得过原版 AI）
+- **预警激光（THIN_RED 实体）单独存在时是否可见** —— v1.3.0 去掉了自绘盖层，这是首次单独上阵
+- **State 4 的出现频率**：黑名单挡掉 8/10/13 后，若 boss 长时间不回待机，扫掠会憋很久；
+  真这样就把 `gateBlockStates` 放宽（比如保留 13 只挡喷硫磺火）
 
-## 四、排障手册（踩过的坑都在这）
+### 已知风险
+- 脉冲 priority=3 若引擎"粘住不复位"，boss 受击白闪可能被压掉（小瑕疵）
+- 窗口开始瞬间清除已有光束 → 会有 1 帧"光束凭空消失"（权衡后选了它，避免窗口内出现原版攻击）
+- 150° 扇面体感是否过宽；开火段 50 帧/圈，2 秒 ≈ 1.2 圈
+
+## 五、排障手册（踩过的坑都在这）
 
 - **读日志**：`grep -n 'Error in "' log.txt` —— 本构建回调报错格式是 `Error in "PostNPCUpdate" call:`（grep "Lua error" 抓不到）；每帧刷屏的 Error = 该功能卡死的元凶
-- **部署前**：`python tools/check_lua.py`（块配平+回调头完整性；Edit 空行清理曾两次把注释和代码黏行吞掉回调头）+ 黏行扫描 `grep -nE '^\s*--.*(mod:AddCallback|local function|local d =|end\)\s*$)' mod/main.lua`
-- **部署**：`cp mod/main.lua "/e/steam/steamapps/common/The Binding of Isaac Rebirth/mods/bloat_eye_maw_ring/"`（ZCode 沙箱会虚拟化写入，**必须关沙箱跑 + md5 外部核对**）+ 完整重启游戏
-- **引擎事实**（都实测过）：游戏逻辑 **30 FPS**（1 秒=30 帧）；`MC_POST_NPC_UPDATE` 不存在（用 `MC_POST_UPDATE`）；`MC_NPC_UPDATE` 在 AI 之前跑（改 NPC 表现必须 POST 阶段）；`SetColor` 必须完整 5 参 `(color,duration,priority,fadeout,share)`；多返回值函数必须 `local a,b = f()` 直收；NPC 表现要"钉死 Position"而非只清 Velocity
-- **github.com 间歇断连**（api.github.com 通/git 断=正常现象）：探测循环等窗口
+- **日志会被重写**：Isaac 每次启动都覆盖 `log.txt`。测完先别重启，或 `python tools/save_log.py`
+  快照到 `artifacts/logs/`（含只抽 `[bloat*]` 行的 sidecar）
+- **改完代码必须重启游戏才生效**（Lua 启动时加载；`luamod` 能热载但会重复注册回调，不建议）
+- **部署前**：`python tools/check_lua.py`（自动扫 `mods/*/main.lua`：块配平 + 每个 mod 的回调头断言）
+  另可用 lupa 做真编译检查（本机无 lua.exe）：
+  `python -c "from lupa import LuaRuntime;L=LuaRuntime();print(L.eval('function(s) local f,e=load(s) return e end')(open('mods/bloat_brimstone_sweep/main.lua',encoding='utf-8').read()))"` → 空=语法 OK
+- **部署**（两个都要拷，**必须关沙箱跑 + md5 外部核对**）：
+  ```bash
+  G="/e/steam/steamapps/common/The Binding of Isaac Rebirth/mods"
+  cp mods/bloat_eye_maw_ring/main.lua  "$G/bloat_eye_maw_ring/"
+  cp mods/bloat_brimstone_sweep/main.lua "$G/bloat_brimstone_sweep/"
+  ```
+  然后完整重启游戏
+- **引擎事实**（都实测过）：游戏逻辑 **30 FPS**（1 秒=30 帧）；`MC_POST_NPC_UPDATE` 不存在（用 `MC_POST_UPDATE`）；
+  `MC_NPC_UPDATE` 在 AI 之前跑（改 NPC 表现必须 POST 阶段）；`SetColor` 必须完整 5 参
+  `(color,duration,priority,fadeout,share)`，**priority 给 1 会被原版 AI 的染色盖掉**；
+  多返回值函数必须 `local a,b = f()` 直收；NPC 表现要"钉死 Position"而非只清 Velocity
+- **原版 boss 定身拦不住开火**：AI 只要"看到"玩家就会喷硫磺火，与是否被冻结无关 → 必须逐帧清激光
+- **anm2 关键帧语义**（容易看错）：`<Frame>` 每条是**关键帧**，`Delay` = 持续帧数（不是每帧一条）；
+  `XPivot/YPivot` 是**源图像素**；`XScale/YScale` 是**百分比**；源图矩形是 `XCrop/YCrop` 不是 X/Y
+- **github.com 间歇断连**（api.github.com 通/git 断=正常现象）：探测循环等窗口  
   `for i in $(seq 1 15); do python -c "import socket; socket.create_connection(('github.com',443),timeout=4)" 2>/dev/null && break; sleep 8; done`
 - 工具链红线：每变体至多一次 Upload、超时不重试、用户明确说"发布"才加 `-Publish`
 
-## 五、v1.2.0 发布流程（实测通过后照抄）
+## 六、发布流程（实测通过后照抄）
 
-1. `cp mod/main.lua dist/workshop-candidates/zh/main.lua`
-2. 候选 `dist/workshop-candidates/zh/metadata.xml`：version → 1.2.0（发布后上传器会自动 +0.0.1 回写，**采纳回写为准**）
+**A. 眼睛 mod（沿用现条目 3827076565）**
+1. `cp mods/bloat_eye_maw_ring/main.lua dist/workshop-candidates/zh/main.lua`
+2. `dist/workshop-candidates/zh/metadata.xml` version → 1.2.0（上传器会自动 +0.0.1 回写，**采纳回写为准**）
 3. `tools/change-notes.user.json` 更新说明（键名必须是 `zh`）
 4. git 提交推送（门禁要求工作树干净且 HEAD 已推 origin）
-5. 只读预检（须见 `WORKSHOP_PUBLISH_PREFLIGHT=OK`）：
+5. 只读预检（须见 `WORKSHOP_PUBLISH_PREFLIGHT=OK`）：  
    `pwsh ./game-modding-toolkit/capabilities/publishing/steam-workshop/Invoke-WorkshopRelease.ps1 -ProjectProfile D:/dsh-workspace/bloat_eye_mod/tools/workshop-release-profile.json`
-6. 用户明确说"发布" → 加 `-Publish -ChangeNotesFile D:/dsh-workspace/bloat_eye_mod/tools/change-notes.user.json`
-   尾部若报"发布后项目工作树发生变化"=上传器回写版本号，**是成功尾声不是失败**：用证据目录 + Steam API `time_updated` 核实后提交收尾，绝不重触发上传
+6. 用户明确说"发布" → 加 `-Publish -ChangeNotesFile D:/dsh-workspace/bloat_eye_mod/tools/change-notes.user.json`  
+   尾部若报"发布后项目工作树发生变化"=上传器回写版本号，**是成功尾声不是失败**
 
-## 六、文件地图
+**B. 扫掠 mod（新条目，需要新的 publishedFileId）**
+- ⚠ **首发必须手动跑 ModUploader.exe**（REUSABLE §4.8：工具链**只支持更新已有条目**）：
+  `GAME\tools\ModUploader\ModUploader.exe` → Load metadata（选 `dist\workshop-candidates\sweep\metadata.xml`）
+  → Load preview → 填 notes → Upload → 从上传完成显示的网址拿 publishedFileId。
+- 拿到 ID 后：回填 `dist\workshop-candidates\sweep\metadata.xml`，再把
+  `tools\workshop-release-profile.json` 的 `variants` 追加一项（`candidateDirectory` 指向该目录、
+  `publishedFileId` = 拿到的 ID、`expectedTitle` = "Bloat Brimstone Sweep"）→ 之后的更新走 toolkit，流程同 A
+- 候选目录还没建：`dist/workshop-candidates/sweep/`（main.lua + metadata.xml + preview.png ≥512x288）
+
+## 七、文件地图
 
 | 路径 | 内容 |
-|---|---|
-| `D:\dsh-workspace\bloat_eye_mod\mod\` | 开发源码（main.lua + metadata.xml，本地 Private） |
+| --- | --- |
+| `mods\bloat_eye_maw_ring\` | 眼睛环 mod 源码（main.lua + metadata.xml） |
+| `mods\bloat_brimstone_sweep\` | 扫掠 mod 源码（main.lua + metadata.xml） |
 | `游戏目录\mods\bloat_eye_maw_ring\` | 部署副本（E:\steam\steamapps\common\The Binding of Isaac Rebirth\mods\） |
-| `dist\workshop-candidates\zh\` | 发布候选（main.lua + 发布版 metadata + preview.png=首发实机截图） |
-| `tools\check_lua.py` | 部署前静态自检（配平+回调断言） |
-| `tools\make_preview.py` | 工坊预览图生成（当前线上预览是用户实机截图） |
-| `tools\workshop-release-profile.json` | toolkit 发布档案（单变体 zh，ID=3827076565） |
+| `游戏目录\mods\bloat_brimstone_sweep\` | 部署副本 |
+| `dist\workshop-candidates\zh\` | 眼睛 mod 发布候选（**线上内容，注意与 mods\ 源码不一致**，见 §三·补二） |
+| `tools\check_lua.py` | 部署前静态自检（自动扫 `mods/*/main.lua`） |
+| `tools\render_bloat_anims.py` | Bloat anm2 逐帧渲染成拼图（选动画/验观感） |
+| `tools\save_log.py` | 快照 log.txt 到 `artifacts/logs/`，防重启丢日志 |
+| `tools\make_preview.py` | 工坊预览图生成 |
+| `tools\workshop-release-profile.json` | toolkit 发布档案（当前单变体 zh，ID=3827076565） |
 | `tools\change-notes.user.json` | 更新说明（发布时用） |
-| `artifacts\` | 每次发布/预检的证据目录（gitignore） |
+| `PLAN_bloat_final_boss.md` | 终极 boss 方案全文（月领主映射 / M1~M4 路线 / 决策点，见 §八） |
+| `artifacts\` | 证据目录 + 动画拼图 + 日志快照（gitignore） |
 | `D:\dsh-workspace\game-modding-toolkit\` | 发布工具链（PS7；ModUploader 在游戏目录 tools\ModUploader\） |
+
+> 注：旧的合并版源码 `mod\` 已删除（内容已拆到 `mods\` 两个目录）；
+> 需要时可用 `git checkout HEAD -- mod` 从 git 恢复。
+
+## 八、终极 Boss 方案（已立项未实施，2026-10-28）
+
+用户想把充血怪做成终极 boss，参照泰拉瑞亚月亮领主（terraria.wiki.gg/zh/wiki/月亮领主）。
+**完整方案在 `PLAN_bloat_final_boss.md`**，此处只存要点与状态：
+
+- **可行性结论**：月领主核心机制与本 mod 已实证技术几乎一一对应——
+  幻影死亡射线（蓄力 3s + 0.33s 无伤 + 扫 120°）与 v1.3.0 扫掠硫磺火参数几乎一字不差；
+  弱点眼直接用 **68.11 眼睛实体**（Bloat 招牌意象天成）；眼死后的"克苏鲁真眼"=狂暴版眼睛；
+  幻影眼群直接 spawn 原版追人苍蝇（AI 白嫖零代码）。**零新美术**
+  （Bloat 本体放大当头、现成小 boss 放大当双手、Mom's Heart 缩放当核心）。
+- **唯一真工程量**：多部件协同（部件生死时序 / 阶段门控 / 多实体动画与位置）——
+  全是已验证模式的组合（门控/POST_UPDATE/压制/动画时间轴/钉死 Position/错相计时器）。
+- **路线**：M1 单体狂暴版（先验手感）→ M2 三部件战（双手无敌载体+弱点眼开合周期+狂暴真眼错相）
+  → M3 核心阶段（三眼灭 → Mom's Heart 解锁 → 终极模式）→ M4 打磨（演出/平衡/召唤）。
+- **实施前需拍板 5 件事**（PLAN §四）：
+  ① 视觉主题：Bloat 神格化（全 Bloat 系，倾向此）vs 缝合现成 boss；
+  ② 数值基准：按 3~5 分钟战斗时长反推，用"总血量=X 颗红心"表达；
+  ③ 月蛭砍不砍（建议砍，以撒禁疗实现脏）；
+  ④ 召唤方式（新道具/挑战/替换层 boss）；
+  ⑤ 工程结构：建议第三个独立 mod `bloat_apocalypse`，**复制**扫掠代码起步（零耦合惯例）。
+- **前置**：v1.3.1 实测通过（M1 直接以扫掠 mod 代码为地基）。
