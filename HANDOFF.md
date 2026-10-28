@@ -1,19 +1,19 @@
-# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；绿变体观感 bug **v1.3.3 已实测修好**，§三·补八）
+# Bloat 两个独立 mod（2026-10-28 收尾：绿变体观感 bug v1.3.3 修好并已实测，工坊两 mod 均为最新——**当前无待办**）
 
-> 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
-> 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
+> 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
+> 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
+> **§四 现在只剩一件顺手的小事（普通版回归），其余历史段落只作留档。**
 
 ## 一、现状速览
 
 | 事项 | 状态 |
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
-| 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏）；v1.3.1 预警线调形已回退；**v1.3.3 实测通过**（绿变体两 bug 修好，§三·补八），当前部署=v1.3.3（md5 `1f8a387a`） |
-| 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 本轮没重测（代码路径自 v1.3.0 未变，理论无回归） |
-| 待办 | **无**。扫掠已发 **v1.0.5**（含绿变体修复），眼睛线上 v1.2.2 |
-| 创意工坊 | 两个条目均已上线：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**（绿变体修复，§六·补四） |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
-| 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
+| 玩法代码 | 扫掠 mod：v1.1.0 / v1.2.0 / v1.3.0 实测通过；v1.3.1 已回退；**v1.3.3 实测通过**（绿变体两 bug 修好，§三·补八），当前部署=v1.3.3（md5 `1f8a387a`）；眼睛 mod 线上=30fps 修正版（v1.2.2），与 `mods\` 源码一致（§三·补二 的"不一致"已随 v1.2.0 发布消除） |
+| 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 本轮没重测（代码路径自 v1.3.0 未变，理论无回归），下次顺手 `spawn 68.1` 看一眼 |
+| 待办 | **无**。工坊两 mod 均为最新：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**（含绿变体修复，§六·补四） |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `a0d8d11`（已推 origin，工作树干净）；toolkit 仓库 = 7db1409 |
+| 发布工程 | toolkit 全链路实证：双变体、预览图更换（§六·补三）、单变体发布 `-Variant`（§六·补四）、CRLF 回写坑（§六·补四） |
 
 ## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
 
@@ -116,7 +116,7 @@ E:\steam\steamapps\common\The Binding of Isaac Rebirth\extracted_resources\resou
 
 ## 三、拆分 + 本次修的 bug
 
-### v1.3.0（2026-10-27 18:20，仅扫掠 mod；待实测）
+### v1.3.0（2026-10-27 18:20，仅扫掠 mod；**已实测通过**，见 §三·补四）
 
 | 项 | 改动 | 依据 |
 | --- | --- | --- |
@@ -247,7 +247,10 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
 **v1.3.0 更新**：State 黑名单就是按 v1.2.0 实测的枚举表（§一·补一）加的；
 `"jump"` 动画名已用 anm2（§一·补二）证实就是 `JumpUp`/`JumpDown`，不用改。原方案 B/C 暂不做。
 
-## 三·补二 线上眼睛 mod ≠ 拆分源码（重要，之前文档记错了）
+## 三·补二 线上眼睛 mod ≠ 拆分源码（~~历史问题~~ **已随 v1.2.0 发布解决**）
+
+> ⚠ 本段是 2026-10-28 上午的排查记录。当天 12:10 已把 30fps 修正版发布为线上 v1.2.0→v1.2.2，
+> **现在线上 = `mods\bloat_eye_maw_ring` 源码**，下表的差异已不存在，仅留档。
 
 旧文档写"眼睛 mod 眼环逻辑未动""线上 = 拆分后的眼睛 mod"。**diff 后发现都不是**：
 
@@ -268,11 +271,8 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
 
 ## 三·补三 工程债（对照 REUSABLE-assets 核出来的）
 
-1. **git 未提交**：`mods/` 未跟踪、`mod/` 已删、`HANDOFF.md`/`tools/check_lua.py` 已改、
-   `render_bloat_anims.py`/`save_log.py` 未跟踪 → **发布门禁（工作树干净 + HEAD 已推）过不了**。
-   建议 3 个 commit：① 拆分（mods/ + 删 mod/ + check_lua 改造）② 新工具 ③ v1.2.0/v1.3.0。
-   另：HANDOFF 旧文写"远端 HEAD=7aa3d1d"，但本地 `origin/main` 已指 `34dd6e7`（v10b 两笔）——
-   27 日 github 连不上没法 `ls-remote` 核实，下次网络通时对一下。
+1. ~~**git 未提交**~~ **已解决**（2026-10-28）：全部历史改动已分批提交推送，当前工作树干净、
+   HEAD=`a0d8d11` 已推 origin，发布门禁可随时通过。
 2. **扫掠 mod 首发不能走 toolkit**（与 §六B 旧描述冲突）：REUSABLE §4.8 明确
    "工具链**只支持更新已有条目**，**首发必须手动**跑 ModUploader.exe（Load metadata → preview →
    notes → Upload → 从网址拿 ID，上传器回写真 ID 后再交给 toolkit 管理）"。
@@ -285,63 +285,20 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
    两个 mod 都收），已改成 "bloat lines"。另注意：**快照必须在重启游戏之前做**——
    本次 v1.2.0 测试的 185 行日志就是被 18:13 的重启覆盖掉的，好在覆盖前已把关键行抄进 §一·补一。
 
-## 四、下次测试清单
+## 四、下次实测（只剩一件顺手的小事）
 
-> ⚠ **先重启游戏**：当前部署的是 **v1.3.3**（md5 `cde520d1`），进程里跑的还是上一版。
-> ⚠ **测完第一时间 `python tools/save_log.py`**（v1.2.0 那次的 185 行日志就是这么被覆盖丢的）。
+> v1.3.3 的完整测试清单已在 2026-10-28 17:03 **全部通过**（判据见 §三·补八），旧清单已删。
 
-日志：`C:\Users\yang\Documents\My Games\Binding of Isaac Repentance+\log.txt`  
-**测完先别重启游戏**（log 每次启动重写），或先跑 `python tools/save_log.py` 快照。  
-测试入口：控制台 `spawn 68.1`（`spawn 68.11` 直出的眼睛会立即死亡，测眼睛必须实战）。
+**唯一剩余：普通 68.1.0 的顺手回归。** 本轮两次扫掠窗口都是 68.1.1，普通版的直写路径
+（`pulseMode="auto"` 下 `bossIdx>=0` 不成立 → 走 direct-spr.Color）没被走到。
+代码自 v1.3.0 未变、理论无回归，测一眼即可收尾：
 
-1. **两个 mod 都加载**：应同时看到
-   - `[bloateye] loaded (bloat_eye_maw_ring v1.1.0 eye-only: ...)`
-   - `[bloatsweep] loaded (v1.3.3: sweep[... pulse=auto ... aim=vanilla detach=true] gate[... states=6,7,8,10,13] foreignLog=true)`
-   若版本号不对 → 游戏没重启
-2. **钩子注册**：`window enforce via MC_POST_UPDATE (after-AI)`；若见 `WARN: MC_POST_UPDATE missing` → 立即停下告诉我
-3. **压制钩子**：`suppress tears via POST_TEAR_INIT` + `suppress projectiles via POST_PROJECTILE_INIT`
-4. **动画回读**：每次蓄力第一帧 `anim enforce AttackAlt01@0 (want AttackAlt01)`
-5. **脉冲回读（v1.3.3 重点）**：蓄力第 20 帧
-   - 普通 68.1.0 → `charge pulse color=(1.00,0.10,0.10,1.00) off=(0.5x~1.00,0.00,0.00) mode=direct-spr.Color`
-   - 绿变体 68.1.1 → `charge pulse mode=overlay (POST_RENDER re-render body layer) off=..`
-   两条都没有 = overlay 没触发，看 `charge start` 行里的 `tinted=/overlay=` 判断
-6. **扫掠触发**：`gate pass f=.. anim=.. state=.. vel=..` → `charge start f=... clearedLasers=N`
-   → `aim spawn v=.. st=.. radius=.. maxdist=.. timeout=..` → `fired f=... a0=.. dir=..`
-   → `damage on f=...` → `window end f=.. anim=.. state=..`
-   这一套应成套出现（蓄力 45、开火 60、间隔 240）
-6.5. **门槛回归（v1.3.0 重点）**：
-   - `gate pass` 的 **state 应该全部是 4**（Walk）或没见过的值；再出现 8/10/13 就是黑名单没生效
-   - boss 起跳/攻击时应看到 `gate defer (anim)` / `gate defer (state)` / `gate defer (speed:..)`
-7. **核心回归点**：扫掠全程**不应再出现任何原版硫磺火**。若还有，日志里会出现
-   `suppress boss laser (post-update) ...`（我们清掉了）或
-   `WARN: unsuppressed laser in window ...`（漏判，请把这行发我）
-8. **预警光束观感（本次的主要诉求）**：默认 `aimLineStyle="vanilla"` = **只有引擎自己的 THIN_RED 激光**，
-   不再有那两道自绘直线。对比"原版充血怪喷硫磺火前"那条光束：
-   - 一致 → 收工
-   - 还是不像 → **让 boss 用原版硫磺火打一发**，日志里 `laser v=.. st=.. radius=.. maxdist=.. len=.. timeout=.. dmg=..`
-     就是原版光束的标准答案，把它和 `aim spawn v=..` 那行一起发我，照抄参数即可
-   - 完全看不见 → 先把 `aimLineStyle` 改 `"glow"` 应急（自绘辉光回来了），再发我日志
-8.5. **绿变体专项（v1.3.3 唯一重点）**：`spawn 68.1` 反复刷到绿的那只（SubType=1），或直接在绿变体房实战：
-   - 蓄力时**整只变红**？→ 期望是；若红层与 boss 有偏移，把截图发我（调 `overlayScreenOffset`）
-   - 预警线是**红色**（和普通版一样）？→ 期望是；仍是绿色就把 `aim spawn ... detached=` 那行发我
-   - `charge start ... type=68.1.1 (champ=? idx=? bossIdx=? sub=1 tinted=true overlay=true)` —— 这行原样发我，
-     它会一次性定死 68.1.1 的真实身份（champion 还是 boss color）
-9. **原版激光捕获**（v1.3.0 新增，`foreignLog=true`）：日志里会出现 `laser v=.. st=.. ...` 行，
-   一条激光一行。把 boss 打出的硫磺火/眼睛黑圈相关的都留给我 —— 用于校准参数
-10. **解耦验证**：只启用扫掠 mod（关掉眼睛 mod）→ 扫掠正常、没有黑圈；反之亦然
-11. **眼睛**：靠近 90px 触发、0.1 秒后黑圈、3 秒冷却体感
-12. **无主光束回归**：把 boss 打到剩一丝血，在扫掠窗口内击杀 → 光束应**立刻消失**（v1.2.0 的 `d.owner` 清理）
-
-### 待确认点
-- **红脉冲是否每次都可见**（priority=3 是否真抢得过原版 AI）
-- **预警激光（THIN_RED 实体）单独存在时是否可见** —— v1.3.0 去掉了自绘盖层，这是首次单独上阵
-- **State 4 的出现频率**：黑名单挡掉 8/10/13 后，若 boss 长时间不回待机，扫掠会憋很久；
-  真这样就把 `gateBlockStates` 放宽（比如保留 13 只挡喷硫磺火）
-
-### 已知风险
-- 脉冲 priority=3 若引擎"粘住不复位"，boss 受击白闪可能被压掉（小瑕疵）
-- 窗口开始瞬间清除已有光束 → 会有 1 帧"光束凭空消失"（权衡后选了它，避免窗口内出现原版攻击）
-- 150° 扇面体感是否过宽；开火段 50 帧/圈，2 秒 ≈ 1.2 圈
+- 控制台 `spawn 68.1`（普通白那只），等 8 秒触发扫掠
+- 期望：蓄力**整只变红**、预警线**红色**、`charge start ... type=68.1.0 ... tinted=? overlay=false`、
+  `charge pulse ... mode=direct-spr.Color`、全流程成套、零 `unsuppressed laser`
+- 日志 `C://Users//yang//Documents//My Games\Binding of Isaac Repentance+\log.txt` **每次启动重写**
+  → 测完先 `python tools/save_log.py` 快照，再重启游戏
+- `spawn 68.11` 直出的眼睛会立即死亡，测眼睛必须实战
 
 ## 五、排障手册（踩过的坑都在这）
 
@@ -368,30 +325,37 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
   `XPivot/YPivot` 是**源图像素**；`XScale/YScale` 是**百分比**；源图矩形是 `XCrop/YCrop` 不是 X/Y
 - **github.com 间歇断连**（api.github.com 通/git 断=正常现象）：探测循环等窗口  
   `for i in $(seq 1 15); do python -c "import socket; socket.create_connection(('github.com',443),timeout=4)" 2>/dev/null && break; sleep 8; done`
+- **metadata.xml 必须纯 CRLF，且上传器回写会破坏它**：发布前后都要全文转一遍
+  （命令见 §六·补四；LF 会让 ModUploader 把描述折叠成单行，BBCode `[p]`+`[b]` 是双保险）
+- **抓工坊页面 / 调 Steam API 用 venv python + 浏览器 UA**（`WebFetch` 会被 Steam 拦；
+  PS 工具偶发 `sandbox-center cmd decisionRecord missing actual resource subject` 沙箱内部错误，
+  同一请求 python `urllib` 直接成功）
 - 工具链红线：每变体至多一次 Upload、超时不重试、用户明确说"发布"才加 `-Publish`
 
-## 六、发布流程（实测通过后照抄）
+## 六、发布流程（两个条目都已上线，之后的更新全部走 toolkit）
 
-**A. 眼睛 mod（沿用现条目 3827076565）**
-1. `cp mods/bloat_eye_maw_ring/main.lua dist/workshop-candidates/zh/main.lua`
-2. `dist/workshop-candidates/zh/metadata.xml` version → 1.2.0（上传器会自动 +0.0.1 回写，**采纳回写为准**）
-3. `tools/change-notes.user.json` 更新说明（键名必须是 `zh`）
+**A. 通用流程（眼睛=zh 变体 / 扫掠=sweep 变体，均已有 publishedFileId）**
+1. `cp mods/<mod>/main.lua dist/workshop-candidates/<variant>/main.lua`
+2. `dist/workshop-candidates/<variant>/metadata.xml` version +1（上传器会自动再 +0.0.1 回写，**采纳回写为准**）
+   ⚠ **发布前后都要把 metadata 全文转一遍 CRLF**（§五、§六·补四）
+3. `tools/change-notes.user.json` 更新说明（键名 = 变体名：`zh` / `sweep`，英文键 `en` / `sweep-en`）
 4. git 提交推送（门禁要求工作树干净且 HEAD 已推 origin）
 5. 只读预检（须见 `WORKSHOP_PUBLISH_PREFLIGHT=OK`）：  
-   `pwsh ./game-modding-toolkit/capabilities/publishing/steam-workshop/Invoke-WorkshopRelease.ps1 -ProjectProfile D:/dsh-workspace/bloat_eye_mod/tools/workshop-release-profile.json`
+   `pwsh ./game-modding-toolkit/capabilities/publishing/steam-workshop/Invoke-WorkshopRelease.ps1 -ProjectProfile D:/dsh-workspace/bloat_eye_mod/tools/workshop-release-profile.json -Variant <variant>`
 6. 用户明确说"发布" → 加 `-Publish -ChangeNotesFile D:/dsh-workspace/bloat_eye_mod/tools/change-notes.user.json`  
    尾部若报"发布后项目工作树发生变化"=上传器回写版本号，**是成功尾声不是失败**
+7. 核实：Steam API `GetPublishedFileDetails` 看 `time_updated` / `hcontent_file` / `file_size` 三项变化
+   （`hcontent_preview` 不变 = 预览图没换，符合 `preserveRemotePreview: true`），然后 `git add -A && git commit && git push` 采纳
 
-**B. 扫掠 mod（新条目，需要新的 publishedFileId）**
-- ⚠ **首发必须手动跑 ModUploader.exe**（REUSABLE §4.8：工具链**只支持更新已有条目**）：
-  `GAME\tools\ModUploader\ModUploader.exe` → Load metadata（选 `dist\workshop-candidates\sweep\metadata.xml`）
-  → Load preview → 填 notes → Upload → 从上传完成显示的网址拿 publishedFileId。
-- 拿到 ID 后：回填 `dist\workshop-candidates\sweep\metadata.xml`，再把
-  `tools\workshop-release-profile.json` 的 `variants` 追加一项（`candidateDirectory` 指向该目录、
-  `publishedFileId` = 拿到的 ID、`expectedTitle` = "Bloat Brimstone Sweep"）→ 之后的更新走 toolkit，流程同 A
-- 候选目录还没建：`dist/workshop-candidates/sweep/`（main.lua + metadata.xml + preview.png ≥512x288）
+**B. 首发新条目（仅当将来开第三个 mod 才需要）**
+- 工具链**只支持更新已有条目**：首发必须手动跑 `GAME\tools\ModUploader\ModUploader.exe`
+  （Load metadata → preview → notes → Upload → 从网址拿 publishedFileId），
+  回填 metadata 与 profile `variants` 后交 toolkit 管理。眼睛/扫掠的首发现场见 §六·补二/§六·补三。
 
-## 六·补 v1.2.0 发布中断现场（2026-10-28 00:41，新会话从这里续）
+**C. 换预览图**：profile 置 `preserveRemotePreview=false` → 发布 → 核实 `hcontent_preview` 变化
+（不是 `preview_url`）→ **改回 true**。详见 §六·补三。
+
+## 六·补 v1.2.0 发布中断现场（2026-10-28 00:41，~~待续~~ **已续，见 §六·补二**）
 
 **状态**：眼睛 mod v1.2.0 万事俱备——候选同步（30fps 修正版）、版本号、更新说明、
 git 门禁全过，**只读预检 PREFLIGHT=OK**（id=3827076565、预览图哈希一致）。
@@ -412,7 +376,7 @@ git 门禁全过，**只读预检 PREFLIGHT=OK**（id=3827076565、预览图哈�
    上传器回写版本号，是**成功尾声**——用证据目录 + Steam API `time_updated` 核实后
    `git add -A && git commit && git push` 采纳收尾。
 
-**扫掠 mod 首发也排队中**：候选已全部备好（`dist/workshop-candidates/sweep/`：main.lua +
+**~~扫掠 mod 首发也排队中~~（已完成，见 §六·补三）**：候选已全部备好（`dist/workshop-candidates/sweep/`：main.lua +
 metadata 1.0.0 + 预览图，§六B），同样需要 Steam 在线 + 手动 ModUploader 流程。
 
 ## 六·补二 v1.2.0 发布成功现场（2026-10-28 12:10，本次会话）
@@ -488,7 +452,7 @@ metadata 1.0.0 + 预览图，§六B），同样需要 Steam 在线 + 手动 ModU
 **v1.0.3 版本号语义**：线上 1.0.3 但代码仍为 v1.3.0 行为（metadata 版本与代码版本从此分开演化，
 工坊版本号只表示"发布批次"）。
 
-## 三·补五 v1.3.2 修绿色变体（68.1.1）两个观感 bug（2026-10-28 中午，待实测）
+## 三·补五 v1.3.2 修绿色变体（68.1.1）两个观感 bug（2026-10-28 中午，~~待实测~~ **实测失败，被 v1.3.3 取代**）
 
 用户反馈：68.1.1 蓄力**不全身变红**、预警线**与普通充血怪不同**。
 
@@ -509,7 +473,7 @@ loaded 行显示 `v1.3.2 ... pulse=direct-spr.Color`。
 **注意**：工坊线上 sweep = v1.0.3，**本次修复未上工坊**——等实测通过再走 toolkit 发布
 （版本会回写 1.0.4，更新说明见 `change-notes.user.json` 需新增 sweep 键文案）。
 
-## 三·补六 v1.3.2 实测失败 + 关键结论：champion 染色在渲染层（2026-10-28 13:13，换会话续）
+## 三·补六 v1.3.2 实测失败 + 关键结论：染色在渲染层（2026-10-28 13:13；"champion"归因已被 §三·补八 纠正）
 
 用户实测（日志 `artifacts/logs/log_20261028-131414.bloat.txt`，98 行 bloat 行）：
 **68.1.1 蓄力仍不全身变红、预警线仍与普通版不同。v1.3.2 修复无效。**
@@ -544,7 +508,10 @@ loaded 行显示 `v1.3.2 ... pulse=direct-spr.Color`。
 对 68.1.1 无效也无害，**保留在代码里**；预警线 SetColor(白) 同理保留（若方案 1 生效
 则需评估两者相互作用）。已部署游戏目录（md5 `7e5695d3`），**未上工坊**（线上仍 v1.0.3）。
 
-## 三·补七 v1.3.3 换思路重做绿变体两 bug（2026-10-28 傍晚，待实测）
+## 三·补七 v1.3.3 换思路重做绿变体两 bug（2026-10-28 傍晚，**已实测通过，见 §三·补八**）
+
+> 本段写于实测前，其中的"身份是 champion"假设已被 §三·补八 纠正（实为 boss color 变体）；
+> 修法本身全部验证有效，保留作设计记录。"若仍失败"的候选方案已作废。
 
 **结论先放这**：champion 染色**不是颜色字段问题，是渲染管线问题**，Lua 侧一切"改颜色"的路都堵死了。
 v1.3.3 不再试图改 boss 的颜色，改成**绕开引擎、自己画一层**；预警线则**把激光从 champion 名下脱钩**。
@@ -581,7 +548,7 @@ v1.3.3 不再试图改 boss 的颜色，改成**绕开引擎、自己画一层**
 **校验/部署**：`CHECK-LUA=OK`（块配平 126/126）+ lupa `SYNTAX OK`；已部署（md5 `cde520d1`）。
 `mods/bloat_brimstone_sweep/metadata.xml` 版本 1.3.0 → **1.3.3**。**Lua 需重启游戏生效。未上工坊**（线上仍 v1.0.3）。
 
-**若 v1.3.3 仍失败，下一步候选**（按成本）：
+**~~若 v1.3.3 仍失败，下一步候选~~（已不需要，全部通过）**：
 1. overlay 错位 → 只调 `overlayScreenOffset`（不用改逻辑）
 2. `Sprite:RenderLayer` 不可用 → 换成 spawn 一个 `ENTITY_EFFECT` 载入同一 anm2 当红色替身实体
 3. 预警线仍绿 → 脱钩没生效的话改用 `POST_RENDER` 自绘 1~2px 硬边红线（v1.3.1 的 9px 辉光才是"不像原版"的原因，细线不会）
@@ -637,11 +604,9 @@ Lua 侧 SetColor / 直写 sprite.Color 依然全部无效（v1.3.2 实测两次�
 ### 遗留 / 下一步
 
 - **普通 68.1.0 本轮没重测**（两次窗口都是 68.1.1）。它的代码路径自 v1.3.0 未变，
-  且 `bossIdx>=0` 若不成立会退回原来的直写，理论无回归 —— 下次顺手 `spawn 68.1` 看一眼即可。
+  且 `bossIdx>=0` 若不成立会退回原来的直写，理论无回归 —— 下次顺手 `spawn 68.1` 看一眼即可（§四）。
 - **overlay 的对齐没有出现偏移**，`overlayScreenOffset` 保持 `Vector(0,0)`。
-- **下一步：把 v1.3.3 上工坊**（线上仍 v1.0.3 → 会回写成 v1.0.4）。流程见 §六A，
-  `dist/workshop-candidates/sweep/metadata.xml` 的 description/version 需要按批次改，`change-notes.user.json` 加 sweep 键文案。
-  **必须用户明确说"发布"才加 `-Publish`。**
+- ~~下一步：把 v1.3.3 上工坊~~ → **已完成**：同日 17:10 发布为线上 **v1.0.5**，见 §六·补四。
 
 ## 六·补四 扫掠 v1.0.4→v1.0.5 发布成功（2026-10-28 17:10，绿变体修复上线）
 
@@ -695,12 +660,14 @@ toolkit 只在特定路径下截图，不影响判定。
 | `mods\bloat_brimstone_sweep\` | 扫掠 mod 源码（main.lua + metadata.xml） |
 | `游戏目录\mods\bloat_eye_maw_ring\` | 部署副本（E:\steam\steamapps\common\The Binding of Isaac Rebirth\mods\） |
 | `游戏目录\mods\bloat_brimstone_sweep\` | 部署副本 |
-| `dist\workshop-candidates\zh\` | 眼睛 mod 发布候选（**线上内容，注意与 mods\ 源码不一致**，见 §三·补二） |
+| `dist\workshop-candidates\zh\` | 眼睛 mod 发布候选（线上 v1.2.2 的内容） |
+| `dist\workshop-candidates\sweep\` | 扫掠 mod 发布候选（线上 v1.0.5 的内容） |
 | `tools\check_lua.py` | 部署前静态自检（自动扫 `mods/*/main.lua`） |
 | `tools\render_bloat_anims.py` | Bloat anm2 逐帧渲染成拼图（选动画/验观感） |
 | `tools\save_log.py` | 快照 log.txt 到 `artifacts/logs/`，防重启丢日志 |
-| `tools\make_preview.py` | 工坊预览图生成 |
-| `tools\workshop-release-profile.json` | toolkit 发布档案（当前单变体 zh，ID=3827076565） |
+| `tools\make_preview.py` | 工坊预览图生成（眼睛）；`make_preview_sweep.py`（扫掠） |
+| `tools\verify-workshop-candidates.ps1` | 发布 verify 钩子（只读校验候选完整性） |
+| `tools\workshop-release-profile.json` | toolkit 发布档案（双变体：zh=3827076565、sweep=3828686827） |
 | `tools\change-notes.user.json` | 更新说明（发布时用） |
 | `PLAN_bloat_final_boss.md` | 终极 boss 方案全文（月领主映射 / M1~M4 路线 / 决策点，见 §八） |
 | `artifacts\` | 证据目录 + 动画拼图 + 日志快照（gitignore） |
@@ -729,4 +696,4 @@ toolkit 只在特定路径下截图，不影响判定。
   ③ 月蛭砍不砍（建议砍，以撒禁疗实现脏）；
   ④ 召唤方式（新道具/挑战/替换层 boss）；
   ⑤ 工程结构：建议第三个独立 mod `bloat_apocalypse`，**复制**扫掠代码起步（零耦合惯例）。
-- **前置**：v1.3.1 实测通过（M1 直接以扫掠 mod 代码为地基）。
+- **前置**：✅ 已满足（扫掠 v1.3.3 实测通过，M1 直接以扫掠 mod 代码为地基）。
