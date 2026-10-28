@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；绿变体观感 bug 未解——champion 染色在渲染层，§三·补六有下次方案）
+# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；绿变体观感 bug 已出 v1.3.3 待实测，§三·补七）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -8,8 +8,8 @@
 | 事项 | 状态 |
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
-| 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
-| 待解决 | ① **绿变体（68.1.1）观感两 bug 未解**：v1.3.2 实测失败，已查明 champion 染色在渲染层、Lua 侧 Color 全无效（§三·补六，含下次候选方案）② 普通版 v1.3.2 无回归（本次实测顺带验证） |
+| 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=**v1.3.3**（md5 `cde520d1`，未实测） |
+| 待解决 | ① **绿变体（68.1.1）观感两 bug**：v1.3.2 实测失败（champion 染色在渲染层），v1.3.3 换思路重做（overlay 重画 + aim 激光脱钩），**待实测**，见 §三·补七 ② 普通版 v1.3.2 无回归（已顺带验证） |
 | 创意工坊 | **两个条目均已上线**：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**（描述修正版）；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3**（首发 + 实机截图预览图） |
 | GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
@@ -286,8 +286,8 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
 
 ## 四、下次测试清单
 
-> ⚠ **先重启游戏**：现在运行中的进程加载的还是 v1.2.0，v1.3.0 已部署但没生效。
-> ⚠ **测完第一时间 `python tools/save_log.py`**（本次 v1.2.0 的 185 行日志就是这么被覆盖丢的）。
+> ⚠ **先重启游戏**：当前部署的是 **v1.3.3**（md5 `cde520d1`），进程里跑的还是上一版。
+> ⚠ **测完第一时间 `python tools/save_log.py`**（v1.2.0 那次的 185 行日志就是这么被覆盖丢的）。
 
 日志：`C:\Users\yang\Documents\My Games\Binding of Isaac Repentance+\log.txt`  
 **测完先别重启游戏**（log 每次启动重写），或先跑 `python tools/save_log.py` 快照。  
@@ -295,12 +295,15 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
 
 1. **两个 mod 都加载**：应同时看到
    - `[bloateye] loaded (bloat_eye_maw_ring v1.1.0 eye-only: ...)`
-   - `[bloatsweep] loaded (v1.3.0: sweep[... aim=vanilla] gate[... states=6,7,8,10,13] foreignLog=true)`
-   若还是 `v1.2.0` → 游戏没重启，v1.3.0 没加载
+   - `[bloatsweep] loaded (v1.3.3: sweep[... pulse=auto ... aim=vanilla detach=true] gate[... states=6,7,8,10,13] foreignLog=true)`
+   若版本号不对 → 游戏没重启
 2. **钩子注册**：`window enforce via MC_POST_UPDATE (after-AI)`；若见 `WARN: MC_POST_UPDATE missing` → 立即停下告诉我
 3. **压制钩子**：`suppress tears via POST_TEAR_INIT` + `suppress projectiles via POST_PROJECTILE_INIT`
 4. **动画回读**：每次蓄力第一帧 `anim enforce AttackAlt01@0 (want AttackAlt01)`
-5. **脉冲回读**：蓄力第 20 帧 `charge pulse color=(1.00,0.10,0.10,1.00) off=(0.5x~1.00,0.00,0.00)`
+5. **脉冲回读（v1.3.3 重点）**：蓄力第 20 帧
+   - 普通 68.1.0 → `charge pulse color=(1.00,0.10,0.10,1.00) off=(0.5x~1.00,0.00,0.00) mode=direct-spr.Color`
+   - 绿变体 68.1.1 → `charge pulse mode=overlay (POST_RENDER re-render body layer) off=..`
+   两条都没有 = overlay 没触发，看 `charge start` 行里的 `tinted=/overlay=` 判断
 6. **扫掠触发**：`gate pass f=.. anim=.. state=.. vel=..` → `charge start f=... clearedLasers=N`
    → `aim spawn v=.. st=.. radius=.. maxdist=.. timeout=..` → `fired f=... a0=.. dir=..`
    → `damage on f=...` → `window end f=.. anim=.. state=..`
@@ -317,6 +320,11 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
    - 还是不像 → **让 boss 用原版硫磺火打一发**，日志里 `laser v=.. st=.. radius=.. maxdist=.. len=.. timeout=.. dmg=..`
      就是原版光束的标准答案，把它和 `aim spawn v=..` 那行一起发我，照抄参数即可
    - 完全看不见 → 先把 `aimLineStyle` 改 `"glow"` 应急（自绘辉光回来了），再发我日志
+8.5. **绿变体专项（v1.3.3 唯一重点）**：`spawn 68.1` 反复刷到绿的那只（SubType=1），或直接在绿变体房实战：
+   - 蓄力时**整只变红**？→ 期望是；若红层与 boss 有偏移，把截图发我（调 `overlayScreenOffset`）
+   - 预警线是**红色**（和普通版一样）？→ 期望是；仍是绿色就把 `aim spawn ... detached=` 那行发我
+   - `charge start ... type=68.1.1 (champ=? idx=? bossIdx=? sub=1 tinted=true overlay=true)` —— 这行原样发我，
+     它会一次性定死 68.1.1 的真实身份（champion 还是 boss color）
 9. **原版激光捕获**（v1.3.0 新增，`foreignLog=true`）：日志里会出现 `laser v=.. st=.. ...` 行，
    一条激光一行。把 boss 打出的硫磺火/眼睛黑圈相关的都留给我 —— 用于校准参数
 10. **解耦验证**：只启用扫掠 mod（关掉眼睛 mod）→ 扫掠正常、没有黑圈；反之亦然
@@ -534,6 +542,48 @@ loaded 行显示 `v1.3.2 ... pulse=direct-spr.Color`。
 **当前代码状态**：v1.3.2 的直写+存档恢复机制对普通 68.1.0 无害（等效原行为），
 对 68.1.1 无效也无害，**保留在代码里**；预警线 SetColor(白) 同理保留（若方案 1 生效
 则需评估两者相互作用）。已部署游戏目录（md5 `7e5695d3`），**未上工坊**（线上仍 v1.0.3）。
+
+## 三·补七 v1.3.3 换思路重做绿变体两 bug（2026-10-28 傍晚，待实测）
+
+**结论先放这**：champion 染色**不是颜色字段问题，是渲染管线问题**，Lua 侧一切"改颜色"的路都堵死了。
+v1.3.3 不再试图改 boss 的颜色，改成**绕开引擎、自己画一层**；预警线则**把激光从 champion 名下脱钩**。
+
+**渲染层证据（这次查到了 shader 源码，不用再猜）**：
+`extracted_resources\resources\shaders\coloroffset_champion.fs` 里，实体颜色 `Color0`（= sprite.Color / SetColor 队列结果）
+只参与 `Color = Color0 * SourceColor`，紧接着整只精灵被
+`Colorized = mix(Color.rgb, dot(Color.rgb,_lum) * Colorize.rgb, Colorize.a)`
+按 `Colorize`（champion 色）整体重映射 —— **无论我们把 Color0 染成什么，输出都是"亮度 × champion 色"**。
+这解释了 v1.3.2 的实测：红色值写得进 `spr.Color`、`GetSprite().Color` 读得回，肉眼零变化。
+
+| 项 | v1.3.2（失败） | v1.3.3（本次） |
+| --- | --- | --- |
+| 蓄力变红 | 直写 `spr.Color`，指望"渲染前最后一道必赢" | **`MC_POST_RENDER` 里用 `Sprite:RenderLayer(0, screenPos)` 把身体层再画一遍**（红色 tint + 红光叠加脉动）。这是 Lua 主动发起的绘制，**不走实体渲染管线**，champion 压不住。影子层(1) 不重画，避免双重阴影 |
+| 预警线发绿 | `aim:SetColor(白, -1, 3)` —— **白色本来就是默认值，等于什么都没做** | **脱钩**：`EntityLaser.ShootAngle(..., Source=nil)` + 不设 `Parent`，引擎没有 champion 可继承 → 按 THIN_RED 贴图原色渲染。归属/清扫全走 `GetData().isAim`，不依赖 Parent；charge 期 boss 被钉死，位置恒定 |
+| 判定 | 无（一律直写） | `d.engineTinted = IsChampion() or GetBossColorIdx()>=0 or SubType~=0`（68.1.0 → 直写，68.1.1 → overlay） |
+
+**CFG 新增（都在 `main.lua` 顶部）**：
+- `pulseMode = "auto"` —— `"auto"` / `"direct"`（v1.3.2 行为）/ `"overlay"`（强制重画）
+- `overlayScreenOffset = Vector(0,0)` —— overlay 对不齐时的屏幕像素微调（**唯一可能需要现场调的参数**）
+- `aimChampionDetach = true` —— 预警线脱钩开关（false = 退回挂在 boss 名下）
+
+**实测判据（新增行）**：
+- `loaded (v1.3.3: ... pulse=auto ... detach=true ...)` —— 确认版本
+- `charge start f=.. type=68.1.1 ... (champ=true idx=? bossIdx=? sub=1 tinted=true overlay=true)` ——
+  这行会**一次性告诉我们 68.1.1 到底是什么**：`IsChampion()` 真假、champion 色索引、boss 色索引、SubType
+- `aim spawn ... detached=true parent=nil spawner=nil` —— 预警线确实脱钩了
+- `charge pulse mode=overlay (POST_RENDER re-render body layer) off=..` —— overlay 生效
+- 若出现 `ERROR: Sprite:RenderLayer ...` / `WARN: ShootAngle(detached) failed` → 把整行发我
+
+**观感判据**：68.1.1 蓄力时**整只变红**（与 68.1.0 同一套红脉冲观感）、预警线是**红色**（不是绿色）。
+若红层与 boss 错位（上下偏移）→ 调 `overlayScreenOffset`（Y 为正=往下）。
+
+**校验/部署**：`CHECK-LUA=OK`（块配平 126/126）+ lupa `SYNTAX OK`；已部署（md5 `cde520d1`）。
+`mods/bloat_brimstone_sweep/metadata.xml` 版本 1.3.0 → **1.3.3**。**Lua 需重启游戏生效。未上工坊**（线上仍 v1.0.3）。
+
+**若 v1.3.3 仍失败，下一步候选**（按成本）：
+1. overlay 错位 → 只调 `overlayScreenOffset`（不用改逻辑）
+2. `Sprite:RenderLayer` 不可用 → 换成 spawn 一个 `ENTITY_EFFECT` 载入同一 anm2 当红色替身实体
+3. 预警线仍绿 → 脱钩没生效的话改用 `POST_RENDER` 自绘 1~2px 硬边红线（v1.3.1 的 9px 辉光才是"不像原版"的原因，细线不会）
 
 ## 七、文件地图
 
