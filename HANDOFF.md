@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；绿变体观感 bug 已出 v1.3.3 待实测，§三·补七）
+# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；绿变体观感 bug **v1.3.3 已实测修好**，§三·补八）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -8,9 +8,10 @@
 | 事项 | 状态 |
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
-| 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=**v1.3.3**（md5 `cde520d1`，未实测） |
-| 待解决 | ① **绿变体（68.1.1）观感两 bug**：v1.3.2 实测失败（champion 染色在渲染层），v1.3.3 换思路重做（overlay 重画 + aim 激光脱钩），**待实测**，见 §三·补七 ② 普通版 v1.3.2 无回归（已顺带验证） |
-| 创意工坊 | **两个条目均已上线**：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**（描述修正版）；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3**（首发 + 实机截图预览图） |
+| 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏）；v1.3.1 预警线调形已回退；**v1.3.3 实测通过**（绿变体两 bug 修好，§三·补八），当前部署=v1.3.3（md5 `1f8a387a`） |
+| 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 本轮没重测（代码路径自 v1.3.0 未变，理论无回归） |
+| 待办 | 扫掠 mod 上工坊 **v1.0.4**（线上仍 v1.0.3，需用户明确说"发布"，§六A 流程） |
+| 创意工坊 | 两个条目均已上线：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3** |
 | GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
 
@@ -584,6 +585,63 @@ v1.3.3 不再试图改 boss 的颜色，改成**绕开引擎、自己画一层**
 1. overlay 错位 → 只调 `overlayScreenOffset`（不用改逻辑）
 2. `Sprite:RenderLayer` 不可用 → 换成 spawn 一个 `ENTITY_EFFECT` 载入同一 anm2 当红色替身实体
 3. 预警线仍绿 → 脱钩没生效的话改用 `POST_RENDER` 自绘 1~2px 硬边红线（v1.3.1 的 9px 辉光才是"不像原版"的原因，细线不会）
+
+## 三·补八 v1.3.3 实测通过 + **68.1.1 真身纠正：不是 champion，是 boss color 变体**（2026-10-28 17:03）
+
+**结论：绿变体两个观感 bug 都修好了**（用户原话"现在好像好了"）。日志 `artifacts/logs/log_20261028-170420.bloat.txt`（78 行）。
+
+### ⚠ 身份纠正（此前所有文档都写错了）
+
+```
+charge start f=324 boss_seed=2558031993 type=68.1.1 ... (champ=false idx=-1 bossIdx=0 sub=1 tinted=true overlay=true)
+```
+
+| 判定 | 值 | 含义 |
+| --- | --- | --- |
+| `IsChampion()` | **false** | **不是 champion** |
+| `GetChampionColorIdx()` | **-1** | 同上 |
+| `GetBossColorIdx()` | **0** | 是 **boss color 变体**（0 = `bosscolors.xml` 里的第 1 个颜色，文档说该值 = 实际索引 −1） |
+| `SubType` | 1 | 绿色变体标识 |
+
+实锤来源 `resources/bosscolors.xml`：
+
+```xml
+<!-- The Bloat -->
+<boss id="68" variant="1">
+    <color suffix="_green" />
+</boss>
+```
+
+`suffix="_green"` → 贴图换成 `resources/gfx/bosses/classic/boss_060_bloat_green.png`（**真有一张绿色 PNG**，17,773 字节）。
+所以**绿色是换贴图换出来的**，不是 champion 那种 shader 染色 —— 但引擎同时接管了这只变体的实体颜色状态，
+Lua 侧 SetColor / 直写 sprite.Color 依然全部无效（v1.3.2 实测两次）。
+
+→ 之前 §三·补五/补六/补七 里"68.1.1 是 champion"的说法全部作废，只有"Lua 改颜色无效"这条结论成立。
+→ `coloroffset*.fs` 里那条 `Colorized = mix(Color.rgb, lum*Colorize.rgb, Colorize.a)` 依然是对的解释：
+   champion 与 boss color 都走 `Colorize` 通道，作用在 `Color0` 之后、整只精灵上。
+
+### 实测判据（全绿）
+
+| 行 | 结果 |
+| --- | --- |
+| `loaded (v1.3.3: ... pulse=auto ... detach=true)` | ✅ v1.3.3 已加载 |
+| `charge start ... tinted=true overlay=true` | ✅ 自动判定走 overlay（靠 `bossIdx>=0` 命中） |
+| `aim spawn ... detached=true parent=nil spawner=nil` | ✅ 预警线脱钩成功，无回退 WARN |
+| `charge pulse mode=overlay (POST_RENDER re-render body layer) off=0.78 / 0.80` | ✅ 两次窗口都走 overlay |
+| 扫掠全流程 | ✅ 2 轮成套：gate defer → gate pass → charge → fired(a0=65 dir=-1 / a0=42.3 dir=1) → damage on → window end |
+| 压制 | ✅ 零 `WARN: unsuppressed laser`、零 `Error in "..."` |
+| 眼睛 mod | ✅ 13 圈正常 |
+
+观感：68.1.1 蓄力**整只变红**、预警线**红色**（与普通版一致）。
+
+### 遗留 / 下一步
+
+- **普通 68.1.0 本轮没重测**（两次窗口都是 68.1.1）。它的代码路径自 v1.3.0 未变，
+  且 `bossIdx>=0` 若不成立会退回原来的直写，理论无回归 —— 下次顺手 `spawn 68.1` 看一眼即可。
+- **overlay 的对齐没有出现偏移**，`overlayScreenOffset` 保持 `Vector(0,0)`。
+- **下一步：把 v1.3.3 上工坊**（线上仍 v1.0.3 → 会回写成 v1.0.4）。流程见 §六A，
+  `dist/workshop-candidates/sweep/metadata.xml` 的 description/version 需要按批次改，`change-notes.user.json` 加 sweep 键文案。
+  **必须用户明确说"发布"才加 `-Publish`。**
 
 ## 七、文件地图
 

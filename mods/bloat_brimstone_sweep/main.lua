@@ -3,23 +3,28 @@
 -- 与 bloat_eye_maw_ring（眼睛发 Maw 黑圈）**完全解耦**：两个 mod 各管各的实体、各管各的 CFG，
 -- 可单独启用/停用。本 mod 只碰 68.1（Bloat 本体），不碰 68.11（眼睛）。
 --
--- v1.3.3（2026-10-28 晚，v1.3.2 实测失败后的第二轮）：
---   v1.3.2 实测实锤：直写 spr.Color 能写进去（GetSprite().Color 读得回红色值）但肉眼毫无变化，
---   且 aim 激光 SetColor(白) 也无效 → **champion 的染色在引擎渲染管线里，Lua 侧一切 Color 手段作废**。
---   （渲染层证据：resources/shaders/coloroffset_champion.fs 的 Colorize/ChampionColor 通道在
---    Color0 之后作用于整只精灵，实体自身的颜色被引擎自己的颜色状态覆盖。）
---   本轮改法：
+-- v1.3.3（2026-10-28 晚，v1.3.2 实测失败后的第二轮）—— **已实测通过（同日 17:03 日志）**
+--   【身份纠正】68.1.1 **不是 champion**，是 **boss color 变体**：
+--     实测 `IsChampion()=false`、`GetChampionColorIdx()=-1`、`GetBossColorIdx()=0`、`SubType=1`；
+--     对应 `resources/bosscolors.xml` 的 `<boss id="68" variant="1"><color suffix="_green"/></boss>`
+--     → 贴图换成 `gfx/bosses/classic/boss_060_bloat_green.png`（绿色是**另一张 PNG**，不是 shader 染色）。
+--     但引擎会接管这只变体的实体颜色状态：SetColor 任意 priority、直写 sprite.Color（值写得进、
+--     GetSprite().Color 读得回）**全部看不到效果**（v1.3.2 实测两次）。
+--   【本轮改法】
 --     1. 蓄力全身变红 → 放弃改 boss 的颜色，改**在 POST_RENDER 用 Sprite:RenderLayer(0, ...)
 --        把身体层再画一遍**（红色 tint + 红光叠加脉动）。Sprite:RenderLayer 是 Lua 主动发起的
---        绘制，不经过实体渲染管线 → 颜色完全受控，champion 也压不住。影子层(1)不重画，避免双重阴影。
---        自动判定：IsChampion() / GetBossColorIdx()>=0 / SubType~=0 任一成立就走进 overlay 模式
+--        绘制，不经过实体渲染管线 → 颜色完全受控。注意重画的是**绿色贴图**，红色来自
+--        `贴图 × (1,0.10,0.10) + 红光 offset`（offset 最高 1.0，压得住底色的绿）。影子层(1) 不重画。
+--        自动判定：IsChampion() / GetBossColorIdx()>=0 / SubType~=0 任一成立就走 overlay 模式
 --        （68.1.0 普通版仍走原来的直写，行为不变）。CFG.pulseMode 可强制 "direct"/"overlay"。
---     2. 预警线被染绿 → **脱钩 champion**：aim 激光不再以 boss 作为 Spawner（ShootAngle 的 Source
---        传 nil、Parent 不设），引擎没有 champion 可继承 → 按 THIN_RED 原色渲染。
+--     2. 预警线被染绿 → **脱钩**：aim 激光不再以 boss 作为 Spawner（ShootAngle 的 Source
+--        传 nil、Parent 不设），引擎无处继承 boss color → 按 THIN_RED 原色渲染（实测 detached=true 后变红）。
 --        归属/清扫全走 GetData().isAim，不依赖 Parent；charge 期 boss 被钉死，位置恒定不受影响。
 --        CFG.aimChampionDetach=false 可退回旧行为（挂在 boss 名下）。
 --
--- v1.3.2（2026-10-28 实测反馈：绿色变体 68.1.1 两个观感 bug）：
+-- v1.3.2（2026-10-28 实测反馈：绿色变体 68.1.1 两个观感 bug）—— **实测失败，已被 v1.3.3 取代**
+--   ⚠ 本版假设"68.1.1 是 champion"是**错的**（v1.3.3 实测 IsChampion()=false，实为 boss color 变体），
+--     而且"SetColor 白 tint"是无效实验（白色就是默认值）。下面保留原记录仅作踩坑留档。
 --   1. 蓄力不全身变红：68.1.1 是 champion，引擎给本体持续染色，压得住 SetColor 队列
 --      （priority=3 无效）。改为直写 spr.Color（本回调在 MC_POST_UPDATE = 渲染前最后一道）；
 --      startCharge 先存档原色到 d.savedColor，fireSweep/window end 恢复，不洗掉 champion 外观。
@@ -95,13 +100,13 @@ local CFG = {
     sweepPulseOffsetMin = 0.55, -- 红光叠加下限（脉动）
     sweepPulseOffsetMax = 1.00, -- 红光叠加上限（1.0 = 红到发亮）
     -- 蓄力变红的实现方式（v1.3.3）：
-    --   "auto"    = 引擎染色变体（champion / boss color / SubType~=0）走 overlay，其余直写 spr.Color
-    --   "direct"  = 一律直写 spr.Color（v1.3.2 行为，champion 上无效）
+    --   "auto"    = 引擎接管颜色的变体（champion / boss color / SubType~=0）走 overlay，其余直写 spr.Color
+    --   "direct"  = 一律直写 spr.Color（v1.3.2 行为，在 68.1.1 上无效）
     --   "overlay" = 一律用 POST_RENDER 重画身体层（保证可见，普通版会多画一层）
     pulseMode           = "auto",
     overlayScreenOffset = Vector(0, 0), -- overlay 对齐微调（屏幕像素，正值=右下）
-    -- 预警线：champion 变体把 aim 激光从 boss 名下脱钩（Source=nil / Parent=nil），
-    -- 否则引擎会把 champion 的染色传染给这条激光（68.1.1 的预警线因此发绿）
+    -- 预警线：引擎接管颜色的变体把 aim 激光从 boss 名下脱钩（Source=nil / Parent=nil），
+    -- 否则引擎会把 boss color 传染给这条激光（68.1.1 的预警线因此发绿，实测脱钩后变红）
     aimChampionDetach   = true,
     -- 预警光束样式：
     --   "vanilla" = 只留引擎自己的 THIN_RED 激光，不再叠自绘线
@@ -208,8 +213,8 @@ end
 
 local function resetBossColor(boss)
     local d = boss:GetData()
-    -- v1.3.2：先恢复窗口前存档的原色。champion（68.1.1）的染色就写在 sprite.Color 里，
-    -- 直接写回存档色才能把绿色变体还原；普通 68.1.0 恢复成存档值 = 纯白，等效旧逻辑。
+    -- v1.3.2：先恢复窗口前存档的原色。普通 68.1.0 恢复成存档值 = 纯白，等效旧逻辑。
+    -- ⚠ 对 68.1.1（boss color 变体）这套存档/恢复**无效也无害**——引擎自己管颜色，写什么都看不见。
     if d.savedColor then
         boss:GetSprite().Color = d.savedColor
         d.savedColor = nil
@@ -311,8 +316,8 @@ local function startCharge(boss)
     d.sweepState = "charge"
     d.sweepT = CFG.sweepChargeFrames
     d.animT = 0
-    -- v1.3.2：存档蓄力前的 sprite.Color（champion 68.1.1 的引擎染色就在这个字段里），
-    -- 窗口结束恢复，避免把绿色变体洗成白色
+    -- v1.3.2：存档蓄力前的 sprite.Color（仅对普通 68.1.0 有意义；68.1.1 引擎自己管颜色）
+    -- 窗口结束恢复，避免直写的红色残留在普通版身上
     local sc = boss:GetSprite().Color
     d.savedColor = Color(sc.R, sc.G, sc.B, sc.A, sc.RO or 0, sc.GO or 0, sc.BO or 0)
     -- v1.3.3：判断这是不是"引擎染色变体"（champion / boss color / 非 0 SubType）。
@@ -346,8 +351,8 @@ local function startCharge(boss)
     -- ⚠ v1.3.0 起默认不叠自绘 RenderLine（叠上去才显得"不像原版"）。
     local a0 = sweepAim(boss)
     if a0 and CFG.aimLineStyle ~= "off" then
-        -- v1.3.3：引擎染色变体（champion）把这条预警激光从 boss 名下**脱钩**——
-        -- Source 传 nil、不设 Parent。染色是"继承 spawner 的 champion 色"，脱钩后引擎无处可继承，
+        -- v1.3.3：引擎接管颜色的变体（68.1.1）把这条预警激光从 boss 名下**脱钩**——
+        -- Source 传 nil、不设 Parent。颜色是"继承 spawner 的 boss color"，脱钩后引擎无处可继承，
         -- THIN_RED 就按贴图本来的红色渲染。归属/清扫全走 GetData().isAim，不依赖 Parent；
         -- charge 期 boss 被钉死在 frozenPos，位置恒定，没有 Parent 也不影响跟随。
         local source = boss
@@ -451,7 +456,7 @@ local function sweepEnforce(npc)
             -- 普通 68.1.0：直写 spr.Color（本回调在 MC_POST_UPDATE = 渲染前最后一道，必赢）
             spr.Color = Color(1, g, g, 1, off, 0, 0)
         end
-        -- overlay 模式（champion 68.1.1）不写 spr.Color：引擎会覆盖，写了也没用；
+        -- overlay 模式（68.1.1）不写 spr.Color：引擎会覆盖，写了也没用；
         -- 红色由 POST_RENDER 的 renderChargeOverlay() 重画身体层实现。
         if elapsed == 1 then
             -- 回读：确认强制动画真的切过去了（动画名不存在时 Play 会静默失败）
@@ -690,14 +695,15 @@ local function renderAimLine()
         end
     end
 end
--- ============ 蓄力变红：overlay 重画（v1.3.3，champion 专用） ============
--- 为什么必须这么干：champion（68.1.1）的染色走引擎渲染管线（coloroffset_champion.fs 的
--- Colorize / ChampionColor 通道，作用在 Color0 之后、整只精灵上），实体自身的颜色被引擎自己的
--- 颜色状态覆盖 —— Lua 侧 SetColor 队列（任意 priority）、直写 sprite.Color、duration=-1 全部无效
--- （v1.3.2 实测：值写得进去、读得回来，肉眼零变化）。
+-- ============ 蓄力变红：overlay 重画（v1.3.3，引擎接管颜色的变体专用） ============
+-- 为什么必须这么干：68.1.1 是 **boss color 变体**（bosscolors.xml 的 suffix="_green" → 换绿色 PNG），
+-- 引擎会接管它的实体颜色状态 —— Lua 侧 SetColor 队列（任意 priority）、直写 sprite.Color、
+-- duration=-1 全部无效（v1.3.2 实测两次：值写得进去、读得回来，肉眼零变化）。
+-- （champion 也是同类问题：coloroffset*.fs 里 Colorize 通道作用在 Color0 之后、整只精灵上。）
 -- 但 Sprite:RenderLayer() 是 Lua 主动发起的绘制，不经过实体渲染管线 → 颜色完全受我们控制。
 -- 做法：把 boss 自己的 Sprite（帧已被 sweepEnforce 强制同步）在 POST_RENDER 再画一遍**身体层**，
--- 用与普通变体相同的红色 tint + 红光叠加脉动。影子层（1）不重画，避免阴影叠两层变黑。
+-- 用与普通变体相同的红色 tint + 红光叠加脉动。重画的是绿色贴图，红色靠
+-- `贴图 × (1,0.10,0.10) + 红光 offset` 得到（offset 0.55~1.00，压得住底色绿）。影子层（1）不重画。
 local overlayBroken = false
 
 local function renderChargeOverlay()
