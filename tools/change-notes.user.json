@@ -1,4 +1,6 @@
 {
   "zh": "修正创意工坊页面说明：本 mod 为接近触发——玩家进入眼睛周围 90 像素，0.1 秒引信后发环，冷却 3 秒（此前描述误写为固定 5 秒间隔）；同时修复段落排版。玩法无改动。",
-  "en": "Corrected the workshop page description: this mod is proximity-triggered — 0.1s fuse after entering the eye's 90px radius, 3s cooldown (the previous text wrongly described a fixed 5s interval). Paragraph layout fixed. No gameplay changes."
+  "en": "Corrected the workshop page description: this mod is proximity-triggered — 0.1s fuse after entering the eye's 90px radius, 3s cooldown (the previous text wrongly described a fixed 5s interval). Paragraph layout fixed. No gameplay changes.",
+  "sweep": "排版与资料修正：恢复描述段落换行、补充 Bosses 标签、更换工坊预览图为实机截图。玩法无改动。",
+  "sweep-en": "Layout & metadata fixes: restored description paragraphs, added the Bosses tag, replaced the workshop preview with an in-game screenshot. No gameplay changes."
 }

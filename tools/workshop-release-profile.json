@@ -30,6 +30,15 @@
       "candidateDirectory": "dist/workshop-candidates/zh",
       "metadataFile": "metadata.xml",
       "previewFile": "preview.png"
+    },
+    {
+      "name": "sweep",
+      "publishedFileId": "3828686827",
+      "expectedTitle": "Bloat Brimstone Sweep",
+      "descriptionMarker": "扫掠硫磺火",
+      "candidateDirectory": "dist/workshop-candidates/sweep",
+      "metadataFile": "metadata.xml",
+      "previewFile": "preview.png"
     }
   ]
 }
