@@ -1,6 +1,6 @@
 {
   "zh": "修正创意工坊页面说明：本 mod 为接近触发——玩家进入眼睛周围 90 像素，0.1 秒引信后发环，冷却 3 秒（此前描述误写为固定 5 秒间隔）；同时修复段落排版。玩法无改动。",
   "en": "Corrected the workshop page description: this mod is proximity-triggered — 0.1s fuse after entering the eye's 90px radius, 3s cooldown (the previous text wrongly described a fixed 5s interval). Paragraph layout fixed. No gameplay changes.",
-  "sweep": "排版与资料修正：恢复描述段落换行、补充 Bosses 标签、更换工坊预览图为实机截图。玩法无改动。",
-  "sweep-en": "Layout & metadata fixes: restored description paragraphs, added the Bosses tag, replaced the workshop preview with an in-game screenshot. No gameplay changes."
+  "sweep": "修复绿色变体（68.1.1）的两处观感问题：蓄力时整只变红（此前只有绿色、看不到红脉冲）；预警光束不再被染成绿色，与普通充血怪一致。绿色变体的蓄力红脉冲改为独立绘制层，不受引擎染色影响。玩法数值无改动。",
+  "sweep-en": "Fixed two visual issues on the green variant (68.1.1): the body now turns fully red during the charge (previously it stayed green with no visible pulse), and the aim line is no longer tinted green — it matches the normal Bloat. The charge pulse on the green variant is drawn on its own render layer so engine tinting cannot override it. No gameplay changes."
 }

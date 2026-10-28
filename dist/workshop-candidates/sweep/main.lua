@@ -3,6 +3,35 @@
 -- 与 bloat_eye_maw_ring（眼睛发 Maw 黑圈）**完全解耦**：两个 mod 各管各的实体、各管各的 CFG，
 -- 可单独启用/停用。本 mod 只碰 68.1（Bloat 本体），不碰 68.11（眼睛）。
 --
+-- v1.3.3（2026-10-28 晚，v1.3.2 实测失败后的第二轮）—— **已实测通过（同日 17:03 日志）**
+--   【身份纠正】68.1.1 **不是 champion**，是 **boss color 变体**：
+--     实测 `IsChampion()=false`、`GetChampionColorIdx()=-1`、`GetBossColorIdx()=0`、`SubType=1`；
+--     对应 `resources/bosscolors.xml` 的 `<boss id="68" variant="1"><color suffix="_green"/></boss>`
+--     → 贴图换成 `gfx/bosses/classic/boss_060_bloat_green.png`（绿色是**另一张 PNG**，不是 shader 染色）。
+--     但引擎会接管这只变体的实体颜色状态：SetColor 任意 priority、直写 sprite.Color（值写得进、
+--     GetSprite().Color 读得回）**全部看不到效果**（v1.3.2 实测两次）。
+--   【本轮改法】
+--     1. 蓄力全身变红 → 放弃改 boss 的颜色，改**在 POST_RENDER 用 Sprite:RenderLayer(0, ...)
+--        把身体层再画一遍**（红色 tint + 红光叠加脉动）。Sprite:RenderLayer 是 Lua 主动发起的
+--        绘制，不经过实体渲染管线 → 颜色完全受控。注意重画的是**绿色贴图**，红色来自
+--        `贴图 × (1,0.10,0.10) + 红光 offset`（offset 最高 1.0，压得住底色的绿）。影子层(1) 不重画。
+--        自动判定：IsChampion() / GetBossColorIdx()>=0 / SubType~=0 任一成立就走 overlay 模式
+--        （68.1.0 普通版仍走原来的直写，行为不变）。CFG.pulseMode 可强制 "direct"/"overlay"。
+--     2. 预警线被染绿 → **脱钩**：aim 激光不再以 boss 作为 Spawner（ShootAngle 的 Source
+--        传 nil、Parent 不设），引擎无处继承 boss color → 按 THIN_RED 原色渲染（实测 detached=true 后变红）。
+--        归属/清扫全走 GetData().isAim，不依赖 Parent；charge 期 boss 被钉死，位置恒定不受影响。
+--        CFG.aimChampionDetach=false 可退回旧行为（挂在 boss 名下）。
+--
+-- v1.3.2（2026-10-28 实测反馈：绿色变体 68.1.1 两个观感 bug）—— **实测失败，已被 v1.3.3 取代**
+--   ⚠ 本版假设"68.1.1 是 champion"是**错的**（v1.3.3 实测 IsChampion()=false，实为 boss color 变体），
+--     而且"SetColor 白 tint"是无效实验（白色就是默认值）。下面保留原记录仅作踩坑留档。
+--   1. 蓄力不全身变红：68.1.1 是 champion，引擎给本体持续染色，压得住 SetColor 队列
+--      （priority=3 无效）。改为直写 spr.Color（本回调在 MC_POST_UPDATE = 渲染前最后一道）；
+--      startCharge 先存档原色到 d.savedColor，fireSweep/window end 恢复，不洗掉 champion 外观。
+--   2. 预警线颜色与普通版不同：champion 染色会传染 boss 名下的激光 → THIN_RED 发绿。
+--      aim spawn 后 SetColor 白 tint（-1 永久）让贴图本来的红色显出来。
+--      扫掠本体光束（THICK_RED）保留 champion 染色（绿 boss 喷绿火，与原版绿 champion 一致）。
+--
 -- v1.3.0（2026-10-27 傍晚实测反馈 + 参数校准）：
 --   1. **门槛补 State 黑名单**：v1.2.0 只挡跳跃，实测 4 次 `gate pass` 全部发生在攻击状态
 --      （state 8/10/13），说明 boss 的原版攻击照样被打断。现按实测表挡 {6,7,8,10,13}，
@@ -70,6 +99,15 @@ local CFG = {
     sweepPulseTintG     = 0.10, -- 绿/蓝通道压到 0.10 → 只留红色
     sweepPulseOffsetMin = 0.55, -- 红光叠加下限（脉动）
     sweepPulseOffsetMax = 1.00, -- 红光叠加上限（1.0 = 红到发亮）
+    -- 蓄力变红的实现方式（v1.3.3）：
+    --   "auto"    = 引擎接管颜色的变体（champion / boss color / SubType~=0）走 overlay，其余直写 spr.Color
+    --   "direct"  = 一律直写 spr.Color（v1.3.2 行为，在 68.1.1 上无效）
+    --   "overlay" = 一律用 POST_RENDER 重画身体层（保证可见，普通版会多画一层）
+    pulseMode           = "auto",
+    overlayScreenOffset = Vector(0, 0), -- overlay 对齐微调（屏幕像素，正值=右下）
+    -- 预警线：引擎接管颜色的变体把 aim 激光从 boss 名下脱钩（Source=nil / Parent=nil），
+    -- 否则引擎会把 boss color 传染给这条激光（68.1.1 的预警线因此发绿，实测脱钩后变红）
+    aimChampionDetach   = true,
     -- 预警光束样式：
     --   "vanilla" = 只留引擎自己的 THIN_RED 激光，不再叠自绘线
     --   "glow"    = 引擎激光 + 自绘三层辉光（更醒目，但不像原版）
@@ -174,6 +212,13 @@ local function ownerDesc(laser, field)
 end
 
 local function resetBossColor(boss)
+    local d = boss:GetData()
+    -- v1.3.2：先恢复窗口前存档的原色。普通 68.1.0 恢复成存档值 = 纯白，等效旧逻辑。
+    -- ⚠ 对 68.1.1（boss color 变体）这套存档/恢复**无效也无害**——引擎自己管颜色，写什么都看不见。
+    if d.savedColor then
+        boss:GetSprite().Color = d.savedColor
+        d.savedColor = nil
+    end
     boss:SetColor(Color(1, 1, 1, 1, 0, 0, 0), 1, CFG.sweepPulsePriority, false, false)
 end
 
@@ -271,6 +316,20 @@ local function startCharge(boss)
     d.sweepState = "charge"
     d.sweepT = CFG.sweepChargeFrames
     d.animT = 0
+    -- v1.3.2：存档蓄力前的 sprite.Color（仅对普通 68.1.0 有意义；68.1.1 引擎自己管颜色）
+    -- 窗口结束恢复，避免直写的红色残留在普通版身上
+    local sc = boss:GetSprite().Color
+    d.savedColor = Color(sc.R, sc.G, sc.B, sc.A, sc.RO or 0, sc.GO or 0, sc.BO or 0)
+    -- v1.3.3：判断这是不是"引擎染色变体"（champion / boss color / 非 0 SubType）。
+    -- 这类变体的染色在渲染管线里，直写 spr.Color 无效 → 蓄力变红改走 POST_RENDER overlay。
+    local isChamp, champIdx, bossIdx = false, -1, -1
+    if boss.IsChampion then isChamp = boss:IsChampion() end
+    if boss.GetChampionColorIdx then champIdx = boss:GetChampionColorIdx() end
+    if boss.GetBossColorIdx then bossIdx = boss:GetBossColorIdx() end
+    -- engineTinted = 引擎在渲染管线里给这只变体上色的（champion / boss color / 非 0 SubType）
+    d.engineTinted = (isChamp or (bossIdx or -1) >= 0 or (boss.SubType or 0) ~= 0)
+    d.useOverlay = (CFG.pulseMode == "overlay")
+        or (CFG.pulseMode == "auto" and d.engineTinted)
     d.frozenPos = Vector(boss.Position.X, boss.Position.Y)  -- 钉死起点（拷贝向量）
     -- 清掉残留的上一轮扫掠/预警激光 + 窗口开始瞬间就已存在的 boss 光束（窗口内不留任何原版攻击）
     local cleared = 0
@@ -292,26 +351,45 @@ local function startCharge(boss)
     -- ⚠ v1.3.0 起默认不叠自绘 RenderLine（叠上去才显得"不像原版"）。
     local a0 = sweepAim(boss)
     if a0 and CFG.aimLineStyle ~= "off" then
-        local aim = EntityLaser.ShootAngle(
+        -- v1.3.3：引擎接管颜色的变体（68.1.1）把这条预警激光从 boss 名下**脱钩**——
+        -- Source 传 nil、不设 Parent。颜色是"继承 spawner 的 boss color"，脱钩后引擎无处可继承，
+        -- THIN_RED 就按贴图本来的红色渲染。归属/清扫全走 GetData().isAim，不依赖 Parent；
+        -- charge 期 boss 被钉死在 frozenPos，位置恒定，没有 Parent 也不影响跟随。
+        local source = boss
+        if d.engineTinted and CFG.aimChampionDetach then source = nil end
+        local okSpawn, aim = pcall(EntityLaser.ShootAngle,
             LaserVariant.THIN_RED, boss.Position, a0,
-            CFG.sweepChargeFrames + 10, HEAD_OFFSET, boss)
+            CFG.sweepChargeFrames + 10, HEAD_OFFSET, source)
+        if not okSpawn then
+            -- 兜底：某些构建不接受 nil Source —— 退回挂在 boss 名下（颜色问题另想，但线不能丢）
+            log("WARN: ShootAngle(detached) failed (%s) -> fallback to boss source", tostring(aim))
+            source = boss
+            aim = EntityLaser.ShootAngle(
+                LaserVariant.THIN_RED, boss.Position, a0,
+                CFG.sweepChargeFrames + 10, HEAD_OFFSET, source)
+        end
         if aim then
-            aim.Parent = boss
+            if source then aim.Parent = boss end
             aim.CollisionDamage = 0
             aim.Timeout = CFG.sweepChargeFrames + 10
             aim:GetData().isAim = true
+            -- v1.3.2 保留：白 tint（-1 永久）。普通变体上等于默认值，无副作用。
+            aim:SetColor(Color(1, 1, 1, 1, 0, 0, 0), -1, 3, false, false)
             d.aimLaser = aim
             d.aimAngle = a0
             -- 回读：确认这条预警激光的真实参数（下次拿它跟原版光束对照）
-            log("aim spawn v=%d st=%d radius=%.2f maxdist=%s timeout=%s dmg=%.1f",
+            log("aim spawn v=%d st=%d radius=%.2f maxdist=%s timeout=%s dmg=%.1f detached=%s parent=%s spawner=%s",
                 aim.Variant, aim.SubType, aim.Radius or -1,
-                tostring(aim.MaxDistance), tostring(aim.Timeout), aim.CollisionDamage)
+                tostring(aim.MaxDistance), tostring(aim.Timeout), aim.CollisionDamage,
+                tostring(source == nil), ownerDesc(aim, "Parent"), ownerDesc(aim, "SpawnerEntity"))
         else
             log("ERROR: aim laser spawn failed f=%d", frame())
         end
     end
-    log("charge start f=%d boss_seed=%d frames=%d anim=%s pulsePrio=%d clearedLasers=%d",
-        frame(), boss.InitSeed, CFG.sweepChargeFrames, CFG.sweepAnim, CFG.sweepPulsePriority, cleared)
+    log("charge start f=%d boss_seed=%d type=%s frames=%d anim=%s pulseMode=%s(champ=%s idx=%d bossIdx=%d sub=%d tinted=%s overlay=%s) clearedLasers=%d",
+        frame(), boss.InitSeed, entDesc(boss), CFG.sweepChargeFrames, CFG.sweepAnim,
+        CFG.pulseMode, tostring(isChamp), champIdx or -1, bossIdx or -1, boss.SubType or 0,
+        tostring(d.engineTinted), tostring(d.useOverlay), cleared)
 end
 
 local function fireSweep(boss)
@@ -366,21 +444,33 @@ local function sweepEnforce(npc)
         local p = math.min(1, elapsed / CFG.sweepAnimChargeFrames)
         f = math.floor(p * CFG.sweepAnimChargeEnd)
         -- 蓄力全身变红：tint 只留红通道 + 红通道叠加脉动（0.55~1.0），整体红到发亮
-        -- fadeout=false 让每一帧都是满强度（fadeout=true 会被引擎淡掉，观感发灰）
+        -- 两条实现路径（v1.3.3）：
+        --   普通 68.1.0 → 直写 spr.Color（本回调在 MC_POST_UPDATE = 渲染前最后一道，能压住 AI 染色）
+        --   引擎染色变体 → POST_RENDER 重画身体层（见 renderChargeOverlay）
+        -- ⚠ 不要再用 SetColor 队列做 champion：实测 prio=3 也无效，直写同样无效。
         local pulse = 0.5 + 0.5 * math.sin(npc.FrameCount * 0.5)
         local g = CFG.sweepPulseTintG
         local off = CFG.sweepPulseOffsetMin
             + (CFG.sweepPulseOffsetMax - CFG.sweepPulseOffsetMin) * pulse
-        npc:SetColor(Color(1, g, g, 1, off, 0, 0),
-            3, CFG.sweepPulsePriority, false, false)
+        if not d.useOverlay then
+            -- 普通 68.1.0：直写 spr.Color（本回调在 MC_POST_UPDATE = 渲染前最后一道，必赢）
+            spr.Color = Color(1, g, g, 1, off, 0, 0)
+        end
+        -- overlay 模式（68.1.1）不写 spr.Color：引擎会覆盖，写了也没用；
+        -- 红色由 POST_RENDER 的 renderChargeOverlay() 重画身体层实现。
         if elapsed == 1 then
             -- 回读：确认强制动画真的切过去了（动画名不存在时 Play 会静默失败）
-            log("anim enforce %s@%d (want %s)", tostring(spr:GetAnimation()), spr:GetFrame(), CFG.sweepAnim)
+            log("anim enforce %s@%d (want %s) overlay=%s",
+                tostring(spr:GetAnimation()), spr:GetFrame(), CFG.sweepAnim, tostring(d.useOverlay))
         elseif elapsed == 20 then
-            local c = npc:GetColor()
-            log("charge pulse color=(%.2f,%.2f,%.2f,%.2f) off=(%.2f,%.2f,%.2f) priority=%d",
-                c.R or -1, c.G or -1, c.B or -1, c.A or -1,
-                c.RO or -1, c.GO or -1, c.BO or -1, CFG.sweepPulsePriority)
+            if d.useOverlay then
+                log("charge pulse mode=overlay (POST_RENDER re-render body layer) off=%.2f", off)
+            else
+                local c = spr.Color
+                log("charge pulse color=(%.2f,%.2f,%.2f,%.2f) off=(%.2f,%.2f,%.2f) mode=direct-spr.Color",
+                    c.R or -1, c.G or -1, c.B or -1, c.A or -1,
+                    c.RO or -1, c.GO or -1, c.BO or -1)
+            end
         end
     else
         d.animT = (d.animT or 0) + 1
@@ -605,16 +695,69 @@ local function renderAimLine()
         end
     end
 end
-if ModCallbacks.MC_POST_RENDER then
-    mod:AddCallback(ModCallbacks.MC_POST_RENDER, renderAimLine)
-else
-    log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only")
+-- ============ 蓄力变红：overlay 重画（v1.3.3，引擎接管颜色的变体专用） ============
+-- 为什么必须这么干：68.1.1 是 **boss color 变体**（bosscolors.xml 的 suffix="_green" → 换绿色 PNG），
+-- 引擎会接管它的实体颜色状态 —— Lua 侧 SetColor 队列（任意 priority）、直写 sprite.Color、
+-- duration=-1 全部无效（v1.3.2 实测两次：值写得进去、读得回来，肉眼零变化）。
+-- （champion 也是同类问题：coloroffset*.fs 里 Colorize 通道作用在 Color0 之后、整只精灵上。）
+-- 但 Sprite:RenderLayer() 是 Lua 主动发起的绘制，不经过实体渲染管线 → 颜色完全受我们控制。
+-- 做法：把 boss 自己的 Sprite（帧已被 sweepEnforce 强制同步）在 POST_RENDER 再画一遍**身体层**，
+-- 用与普通变体相同的红色 tint + 红光叠加脉动。重画的是绿色贴图，红色靠
+-- `贴图 × (1,0.10,0.10) + 红光 offset` 得到（offset 0.55~1.00，压得住底色绿）。影子层（1）不重画。
+local overlayBroken = false
+
+local function renderChargeOverlay()
+    if overlayBroken then return end
+    if type(Isaac.WorldToScreen) ~= "function" then
+        overlayBroken = true
+        log("ERROR: Isaac.WorldToScreen missing -> champion pulse overlay disabled")
+        return
+    end
+    for _, ent in ipairs(Isaac.FindByType(BOSS_TYPE, BODY_VARIANT, -1)) do
+        local boss = ent:ToNPC()
+        if boss then
+            local d = boss:GetData()
+            if d.sweepState == "charge" and d.useOverlay then
+                local spr = boss:GetSprite()
+                if not spr or type(spr.RenderLayer) ~= "function" then
+                    overlayBroken = true
+                    log("ERROR: Sprite:RenderLayer missing -> champion pulse overlay disabled")
+                    return
+                end
+                local pulse = 0.5 + 0.5 * math.sin(boss.FrameCount * 0.5)
+                local off = CFG.sweepPulseOffsetMin
+                    + (CFG.sweepPulseOffsetMax - CFG.sweepPulseOffsetMin) * pulse
+                local wp = boss.Position
+                local okOff, po = pcall(function() return boss.PositionOffset end)
+                if okOff and po then wp = wp + po end
+                local pos = Isaac.WorldToScreen(wp) + CFG.overlayScreenOffset
+                local saved = spr.Color
+                spr.Color = Color(1, CFG.sweepPulseTintG, CFG.sweepPulseTintG, 1, off, 0, 0)
+                local ok, err = pcall(function() spr:RenderLayer(0, pos) end)
+                spr.Color = saved
+                if not ok then
+                    overlayBroken = true
+                    log("ERROR: Sprite:RenderLayer failed (%s) -> overlay disabled", tostring(err))
+                end
+            end
+        end
+    end
 end
 
-log("loaded (v1.3.0: sweep[idle=%d charge=%d fire=%d arc=%d grace=%d dmg=%d anim=%s charge0-%d loop%d-%d pulsePrio=%d pulseOff=%.2f-%.2f aim=%s] gate[spd<=%.1f laser=%s anims=%s states=%s] foreignLog=%s)",
+if ModCallbacks.MC_POST_RENDER then
+    mod:AddCallback(ModCallbacks.MC_POST_RENDER, function()
+        renderAimLine()
+        renderChargeOverlay()
+    end)
+else
+    log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, champion pulse unavailable")
+end
+
+log("loaded (v1.3.3: sweep[idle=%d charge=%d fire=%d arc=%d grace=%d dmg=%d anim=%s charge0-%d loop%d-%d pulse=%s pulseOff=%.2f-%.2f aim=%s detach=%s] gate[spd<=%.1f laser=%s anims=%s states=%s] foreignLog=%s)",
     CFG.sweepIntervalFrames, CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepArcDegrees,
     CFG.sweepGraceFrames, CFG.sweepDamage, CFG.sweepAnim,
-    CFG.sweepAnimChargeEnd, CFG.sweepAnimLoopFrom, CFG.sweepAnimLoopTo, CFG.sweepPulsePriority,
-    CFG.sweepPulseOffsetMin, CFG.sweepPulseOffsetMax, CFG.aimLineStyle,
+    CFG.sweepAnimChargeEnd, CFG.sweepAnimLoopFrom, CFG.sweepAnimLoopTo,
+    CFG.pulseMode, CFG.sweepPulseOffsetMin, CFG.sweepPulseOffsetMax, CFG.aimLineStyle,
+    tostring(CFG.aimChampionDetach),
     CFG.gateMaxSpeed, tostring(CFG.gateBlockLaser), table.concat(CFG.gateBlockAnims, ","),
     joinNums(CFG.gateBlockStates), tostring(CFG.logForeignLasers))

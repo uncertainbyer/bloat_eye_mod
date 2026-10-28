@@ -12,6 +12,8 @@ The Bloat gains a sweeping brimstone attack: after a 1.5s charge (red pulse + ai
   Triggers after 8s of idle, and only while the boss is grounded and idle — never interrupts jumps or ongoing attacks
 - 蓄力期：全身红脉冲 + 细红预警光束指示扫掠起始方向
   Charge: full-body red pulse + a thin red aim line marking the sweep start
+- 普通充血怪与绿色变体都适用：两者的蓄力红脉冲、预警线观感完全一致
+  Works on both the normal Bloat and its green variant — identical charge pulse and aim line on both
 - 开火：粗硫磺火 2 秒扫过 150°，前 0.33 秒无伤害判定，之后一整颗红心
   Fire: 150° sweep in 2s; no damage for the first 0.33s, then one full heart
 - 窗口内 boss 定身并保持张嘴动画，其他原版攻击被压制；窗口外原版行为完全保留
@@ -21,7 +23,7 @@ The Bloat gains a sweeping brimstone attack: after a 1.5s charge (red pulse + ai
   Standalone mod, pairs well with &quot;Bloat Eye Maw Ring&quot;
 - 娱乐向，未做平衡。Fun mod, not balanced.
 - 基于原版激光实体，无自定义美术资源。Built on vanilla laser entities, no custom art.[/p]</description>
-    <version>1.0.3</version>
+    <version>1.0.4</version>
     <visibility>Public</visibility>
     <tag id="Bosses"/>
 </metadata>
