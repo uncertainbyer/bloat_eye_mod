@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28 深夜：v1.3.0 回退版待实测；眼睛 v1.2.0 发布已预检就绪、因疑似 Steam 未启动中断，明天换会话续）
+# Bloat 拆分为两个独立 mod（2026-10-28 中午：眼睛 v1.2.0 **已发布上线**；线上描述被覆盖成旧文案待修；扫掠 v1.3.0 回退版待实测）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -9,9 +9,9 @@
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
-| 待解决 | ① 回退后回归实测（加载/门槛/预警线观感保持原样）② 线上眼睛 mod 与源码帧数不一致（§三·补二）③ 拆分成果未提交 git |
-| 创意工坊 | 眼睛条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) 线上 = v1.1.0；**v1.2.0（30fps 修正版）已预检就绪待发布**（§六·补）；扫掠 mod 尚未建条目（首发候选已备好，§六B） |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD=7aa3d1d |
+| 待解决 | ① **线上描述被覆盖成旧文案 + 换行全丢**（§六·补二，待重传修）② 回退后回归实测（加载/门槛/预警线观感保持原样）③ 扫掠 mod 首发未做 |
+| 创意工坊 | 眼睛条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) **线上 = v1.2.0（2026-10-28 12:10 上传成功，版本号回写 1.2.1）**；扫掠 mod 尚未建条目（首发候选已备好，§六B） |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD=df55d6e |
 | 发布工程 | toolkit 全链路已实证；**扫掠 mod 需要新开工坊条目**（用户明确：不急） |
 
 ## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
@@ -405,6 +405,44 @@ git 门禁全过，**只读预检 PREFLIGHT=OK**（id=3827076565、预览图哈�
 
 **扫掠 mod 首发也排队中**：候选已全部备好（`dist/workshop-candidates/sweep/`：main.lua +
 metadata 1.0.0 + 预览图，§六B），同样需要 Steam 在线 + 手动 ModUploader 流程。
+
+## 六·补二 v1.2.0 发布成功现场（2026-10-28 12:10，本次会话）
+
+**结论：上传成功。** 上次中断的根因确认是 **Steam 客户端未启动**（用户假设正确）。
+本次开工前 `Get-Process steam` 已在跑、账号 `uncertain`（76561199086079642）在线，
+`-Publish` **一次通过**，全程未再出现焦点抢占失败。
+
+**成功判据（三条互相印证）**：
+1. 上传器回写版本号 `1.2.0 → 1.2.1`（+0.0.1，这是成功尾声不是失败）
+2. Steam API `GetPublishedFileDetails`：
+   - `time_updated` `1793008203`（10-26 17:50）→ **`1793160644`（10-28 12:10:44）**
+   - `hcontent_file` `6084061517925344961` → **`853944275906692553`**
+   - `file_size` `606520` → **`604024`**
+3. 证据目录 `artifacts/workshop-release/20261028-121022/` 有 `zh-metadata-loaded.png` /
+   `zh-preview-loaded.png` / `zh-before-upload.png` 三张过程截图
+
+**两个踩到的坑（下次直接照做）**：
+
+1. **`-Publish` 尾部报 `Exception: 发布后项目工作树发生变化。` 是正常成功信号**——
+   上传器回写完版本号后门禁重跑，必然检测到脏工作树。**不要当失败重试**，
+   直接按上面三条判据核实，然后 `git add -A && git commit && git push` 采纳。
+2. **`git push` 在 Bash 工具里必失败，必须在 PowerShell 工具里跑**：
+   沙箱会拦 TLS，报 `schannel: CRYPT_E_NO_REVOCATION_CHECK (0x80092012)`（看着像网络/证书问题，其实是沙箱）。
+   非沙箱下同一条命令直接成功。另注：SSH 22 端口被拒、`ssh.github.com:443` 可达但本机公钥未登记到 GitHub，
+   所以目前只能走 HTTPS + PowerShell。
+
+**遗留问题：线上描述被覆盖成旧文案（必须修）**
+
+上传后线上描述变成「每只眼睛每 5 秒发射一圈…」——那是**已废弃的 `timer` 模式**说法；
+代码实际是 `triggerMode = "proximity"`（玩家进 90px → 0.1 秒引信 → 冷却 3 秒），
+`intervalFrames = 150` 只在 timer 模式下才用。而且**换行全部丢失**，整段挤成一坨。
+
+- 根因推断：`dist/workshop-candidates/zh/metadata.xml` 是 **LF 换行**（git 警告 `LF will be replaced by CRLF`），
+  ModUploader 读取时把多行文本折叠成单行。10-26 那次线上描述还带 `\r\n`，推测那次文件是 CRLF。
+- 修法（重传一次，版本会变 1.2.2）：
+  1. 改 `metadata.xml` 的 `<description>` 为正确文案（删掉"每 5 秒"，写明"接近触发/0.1 秒引信/冷却 3 秒"）
+  2. **把文件转成 CRLF**（`unix2dos` 或 PowerShell 写 CRLF），并/或在描述里用 BBCode `[p]` 强制分段
+  3. 流程同 §六A，`-Publish` 重跑
 
 ## 七、文件地图
 
