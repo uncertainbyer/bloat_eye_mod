@@ -3,6 +3,14 @@
 -- 与 bloat_eye_maw_ring（眼睛发 Maw 黑圈）**完全解耦**：两个 mod 各管各的实体、各管各的 CFG，
 -- 可单独启用/停用。本 mod 只碰 68.1（Bloat 本体），不碰 68.11（眼睛）。
 --
+-- v1.3.2（2026-10-28 实测反馈：绿色变体 68.1.1 两个观感 bug）：
+--   1. 蓄力不全身变红：68.1.1 是 champion，引擎给本体持续染色，压得住 SetColor 队列
+--      （priority=3 无效）。改为直写 spr.Color（本回调在 MC_POST_UPDATE = 渲染前最后一道）；
+--      startCharge 先存档原色到 d.savedColor，fireSweep/window end 恢复，不洗掉 champion 外观。
+--   2. 预警线颜色与普通版不同：champion 染色会传染 boss 名下的激光 → THIN_RED 发绿。
+--      aim spawn 后 SetColor 白 tint（-1 永久）让贴图本来的红色显出来。
+--      扫掠本体光束（THICK_RED）保留 champion 染色（绿 boss 喷绿火，与原版绿 champion 一致）。
+--
 -- v1.3.0（2026-10-27 傍晚实测反馈 + 参数校准）：
 --   1. **门槛补 State 黑名单**：v1.2.0 只挡跳跃，实测 4 次 `gate pass` 全部发生在攻击状态
 --      （state 8/10/13），说明 boss 的原版攻击照样被打断。现按实测表挡 {6,7,8,10,13}，
@@ -174,6 +182,13 @@ local function ownerDesc(laser, field)
 end
 
 local function resetBossColor(boss)
+    local d = boss:GetData()
+    -- v1.3.2：先恢复窗口前存档的原色。champion（68.1.1）的染色就写在 sprite.Color 里，
+    -- 直接写回存档色才能把绿色变体还原；普通 68.1.0 恢复成存档值 = 纯白，等效旧逻辑。
+    if d.savedColor then
+        boss:GetSprite().Color = d.savedColor
+        d.savedColor = nil
+    end
     boss:SetColor(Color(1, 1, 1, 1, 0, 0, 0), 1, CFG.sweepPulsePriority, false, false)
 end
 
@@ -271,6 +286,10 @@ local function startCharge(boss)
     d.sweepState = "charge"
     d.sweepT = CFG.sweepChargeFrames
     d.animT = 0
+    -- v1.3.2：存档蓄力前的 sprite.Color（champion 68.1.1 的引擎染色就在这个字段里），
+    -- 窗口结束恢复，避免把绿色变体洗成白色
+    local sc = boss:GetSprite().Color
+    d.savedColor = Color(sc.R, sc.G, sc.B, sc.A, sc.RO or 0, sc.GO or 0, sc.BO or 0)
     d.frozenPos = Vector(boss.Position.X, boss.Position.Y)  -- 钉死起点（拷贝向量）
     -- 清掉残留的上一轮扫掠/预警激光 + 窗口开始瞬间就已存在的 boss 光束（窗口内不留任何原版攻击）
     local cleared = 0
@@ -300,6 +319,10 @@ local function startCharge(boss)
             aim.CollisionDamage = 0
             aim.Timeout = CFG.sweepChargeFrames + 10
             aim:GetData().isAim = true
+            -- v1.3.2：68.1.1 绿色 champion 的引擎染色会给 boss 名下的激光上 champion 色
+            -- （预警线因此发绿，与普通 Bloat 的红色预警不一致）；强制回白 tint，
+            -- 让 THIN_RED 贴图本来的红色显出来。-1 = 永久（随实体 Remove 消亡）。
+            aim:SetColor(Color(1, 1, 1, 1, 0, 0, 0), -1, 3, false, false)
             d.aimLaser = aim
             d.aimAngle = a0
             -- 回读：确认这条预警激光的真实参数（下次拿它跟原版光束对照）
@@ -366,21 +389,23 @@ local function sweepEnforce(npc)
         local p = math.min(1, elapsed / CFG.sweepAnimChargeFrames)
         f = math.floor(p * CFG.sweepAnimChargeEnd)
         -- 蓄力全身变红：tint 只留红通道 + 红通道叠加脉动（0.55~1.0），整体红到发亮
-        -- fadeout=false 让每一帧都是满强度（fadeout=true 会被引擎淡掉，观感发灰）
+        -- v1.3.2：改直写 spr.Color。68.1.1（绿色 champion）的引擎染色压得住 SetColor
+        -- 队列（priority=3 也无效，实测蓄力不变红），而本回调挂在 MC_POST_UPDATE ——
+        -- 渲染前的最后一道，直写必赢。原色已在 startCharge 存档，fire/end 时恢复。
+        -- fadeout 概念不再涉及：每帧整体重写。
         local pulse = 0.5 + 0.5 * math.sin(npc.FrameCount * 0.5)
         local g = CFG.sweepPulseTintG
         local off = CFG.sweepPulseOffsetMin
             + (CFG.sweepPulseOffsetMax - CFG.sweepPulseOffsetMin) * pulse
-        npc:SetColor(Color(1, g, g, 1, off, 0, 0),
-            3, CFG.sweepPulsePriority, false, false)
+        spr.Color = Color(1, g, g, 1, off, 0, 0)
         if elapsed == 1 then
             -- 回读：确认强制动画真的切过去了（动画名不存在时 Play 会静默失败）
             log("anim enforce %s@%d (want %s)", tostring(spr:GetAnimation()), spr:GetFrame(), CFG.sweepAnim)
         elseif elapsed == 20 then
-            local c = npc:GetColor()
-            log("charge pulse color=(%.2f,%.2f,%.2f,%.2f) off=(%.2f,%.2f,%.2f) priority=%d",
+            local c = spr.Color
+            log("charge pulse color=(%.2f,%.2f,%.2f,%.2f) off=(%.2f,%.2f,%.2f) mode=direct-spr.Color",
                 c.R or -1, c.G or -1, c.B or -1, c.A or -1,
-                c.RO or -1, c.GO or -1, c.BO or -1, CFG.sweepPulsePriority)
+                c.RO or -1, c.GO or -1, c.BO or -1)
         end
     else
         d.animT = (d.animT or 0) + 1
@@ -611,10 +636,10 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only")
 end
 
-log("loaded (v1.3.0: sweep[idle=%d charge=%d fire=%d arc=%d grace=%d dmg=%d anim=%s charge0-%d loop%d-%d pulsePrio=%d pulseOff=%.2f-%.2f aim=%s] gate[spd<=%.1f laser=%s anims=%s states=%s] foreignLog=%s)",
+log("loaded (v1.3.2: sweep[idle=%d charge=%d fire=%d arc=%d grace=%d dmg=%d anim=%s charge0-%d loop%d-%d pulse=direct-spr.Color pulseOff=%.2f-%.2f aim=%s] gate[spd<=%.1f laser=%s anims=%s states=%s] foreignLog=%s)",
     CFG.sweepIntervalFrames, CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepArcDegrees,
     CFG.sweepGraceFrames, CFG.sweepDamage, CFG.sweepAnim,
-    CFG.sweepAnimChargeEnd, CFG.sweepAnimLoopFrom, CFG.sweepAnimLoopTo, CFG.sweepPulsePriority,
+    CFG.sweepAnimChargeEnd, CFG.sweepAnimLoopFrom, CFG.sweepAnimLoopTo,
     CFG.sweepPulseOffsetMin, CFG.sweepPulseOffsetMax, CFG.aimLineStyle,
     CFG.gateMaxSpeed, tostring(CFG.gateBlockLaser), table.concat(CFG.gateBlockAnims, ","),
     joinNums(CFG.gateBlockStates), tostring(CFG.logForeignLasers))
