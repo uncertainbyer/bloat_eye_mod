@@ -21,7 +21,7 @@ The Bloat's detached eyes fire Maw of the Void style black brimstone rings!
   Fun mod, not balanced. Pure suffering and joy.
 - 基于原版黑环激光实体（brimstone ring laser），无自定义美术资源
   Built on the vanilla ring-laser entity. No custom art assets.</description>
-    <version>1.2.0</version>
+    <version>1.2.1</version>
     <visibility>Public</visibility>
     <tag id="Bosses"/>
 </metadata>
