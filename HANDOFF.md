@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28：眼睛 v1.2.2 + 扫掠 v1.3.0 **均已发布上线**；扫掠 v1.3.0 回退版待回归实测）
+# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；扫掠 v1.3.2 绿变体修复待实测）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -9,7 +9,7 @@
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
-| 待解决 | ① 扫掠 v1.3.0 回退版回归实测（加载/门槛/预警线观感保持原样） |
+| 待解决 | ① 扫掠 v1.3.2（绿变体修复）回归实测：红脉冲直写模式 + 预警线红色 + 普通版无回归；实测过后上工坊 |
 | 创意工坊 | **两个条目均已上线**：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**（描述修正版）；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3**（首发 + 实机截图预览图） |
 | GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
@@ -478,6 +478,27 @@ metadata 1.0.0 + 预览图，§六B），同样需要 Steam 在线 + 手动 ModU
 
 **v1.0.3 版本号语义**：线上 1.0.3 但代码仍为 v1.3.0 行为（metadata 版本与代码版本从此分开演化，
 工坊版本号只表示"发布批次"）。
+
+## 三·补五 v1.3.2 修绿色变体（68.1.1）两个观感 bug（2026-10-28 中午，待实测）
+
+用户反馈：68.1.1 蓄力**不全身变红**、预警线**与普通充血怪不同**。
+
+**根因（同一个）**：68.1.1 是 champion（SubType=1），引擎给 champion 本体持续染色，
+且染色会**传染 boss 名下的激光**。我们的红脉冲 `SetColor(priority=3)` 压得住普通变体的
+AI 染色，压不住 champion 的引擎染色；预警线 THIN_RED 挂在 boss 名下 → 被染绿。
+
+| 项 | v1.3.2 改法 |
+| --- | --- |
+| 红脉冲 | 改**直写 `spr.Color`**（回调在 MC_POST_UPDATE = 渲染前最后一道，必赢）。`startCharge` 先把原色存 `d.savedColor`（7 字段全拷贝），`fireSweep`/window end 经 `resetBossColor` 恢复——**不洗掉 champion 外观**（直写白会把绿色变体永久变白） |
+| 预警线 | aim spawn 后 `SetColor(白, -1, 3)`，让 THIN_RED 贴图本来的红色显出来（-1 永久，随实体 Remove 消亡） |
+| 扫掠光束 | **保留 champion 染色**（THICK_RED 被染绿 = 绿 boss 喷绿火，与原版绿 champion 一致）。用户若想统一红色，给 sweep laser 也加同款 SetColor 即可 |
+
+校验：CHECK-LUA=OK + lupa SYNTAX OK；已部署（md5 `7e5695d3`），**需重启游戏生效**。
+实测时日志新增判据：`charge pulse ... mode=direct-spr.Color`（直写模式的回读行）；
+loaded 行显示 `v1.3.2 ... pulse=direct-spr.Color`。
+
+**注意**：工坊线上 sweep = v1.0.3，**本次修复未上工坊**——等实测通过再走 toolkit 发布
+（版本会回写 1.0.4，更新说明见 `change-notes.user.json` 需新增 sweep 键文案）。
 
 ## 七、文件地图
 
