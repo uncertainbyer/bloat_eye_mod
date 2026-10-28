@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；扫掠 v1.3.2 绿变体修复待实测）
+# Bloat 拆分为两个独立 mod（2026-10-28：两 mod 均已上线；绿变体观感 bug 未解——champion 染色在渲染层，§三·补六有下次方案）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -9,7 +9,7 @@
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
-| 待解决 | ① 扫掠 v1.3.2（绿变体修复）回归实测：红脉冲直写模式 + 预警线红色 + 普通版无回归；实测过后上工坊 |
+| 待解决 | ① **绿变体（68.1.1）观感两 bug 未解**：v1.3.2 实测失败，已查明 champion 染色在渲染层、Lua 侧 Color 全无效（§三·补六，含下次候选方案）② 普通版 v1.3.2 无回归（本次实测顺带验证） |
 | 创意工坊 | **两个条目均已上线**：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**（描述修正版）；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3**（首发 + 实机截图预览图） |
 | GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
@@ -499,6 +499,41 @@ loaded 行显示 `v1.3.2 ... pulse=direct-spr.Color`。
 
 **注意**：工坊线上 sweep = v1.0.3，**本次修复未上工坊**——等实测通过再走 toolkit 发布
 （版本会回写 1.0.4，更新说明见 `change-notes.user.json` 需新增 sweep 键文案）。
+
+## 三·补六 v1.3.2 实测失败 + 关键结论：champion 染色在渲染层（2026-10-28 13:13，换会话续）
+
+用户实测（日志 `artifacts/logs/log_20261028-131414.bloat.txt`，98 行 bloat 行）：
+**68.1.1 蓄力仍不全身变红、预警线仍与普通版不同。v1.3.2 修复无效。**
+
+**日志实锤的最重要结论（推翻 v1.3.2 的假设）**：
+- `charge pulse color=(1.00,0.10,0.10,1.00) off=(0.88,0,0) mode=direct-spr.Color`
+  —— **直写 spr.Color 成功写入了红色值，但肉眼看不到**。
+- aim spawn 参数与普通版完全一致（`v=2 st=0 radius=80 timeout=55`），SetColor(白,-1,3) 也执行了。
+- → **champion（68.1.1）的染色不在 sprite.Color 字段，而是引擎渲染管线的独立机制**；
+  Lua 侧一切 Color/SetColor 手段（任意 priority、直写、duration=-1）**全部无效**。
+  修正：MEMORY.md 旧结论"直写 sprite.Color 必赢"是错的——那是普通变体 AI 染色的规律
+  （染色走 SetColor 队列、prio=3 能压住），champion 是另一套。
+
+**附带观察**：
+- `window end f=1198 anim=AttackAlt01 state=8`、`f=1802 state=10`——绿变体窗口结束瞬间
+  AI 已切到攻击状态（普通版多为 4），下次调门槛可参考。
+- `gate pass f=1093 anim=Attack02 state=4`——动画还是攻击动画但 state 已回 4，门槛只挡
+  state+jump 动画名，存在"动画没回位就开窗"的缝隙（普通版也有，因 startCharge 强制
+  Play(reset) 覆盖动画，实际无碍，仅记录）。
+
+**下次会话候选方案（按试验成本排序）**：
+1. **预警线脱钩 champion**（成本最低，优先试）：染色传染的判定基础是激光挂在 champion
+   名下（Parent/Spawner）。aim 激光改 `Parent = nil`（或挂一个非 champion 占位实体）——
+   我们的归属/清扫逻辑全走 `GetData().isAim`，不依赖 Parent；charge 期 boss 被钉死、
+   位置恒定，Parent=nil 也不影响跟随。试验只需改 startCharge 两行。
+2. **蓄力指示放弃染色**：改用不依赖染色的视觉——POST_RENDER 在 boss 位置画半透明红圈/
+   红色警示框（跟随 frozenPos），或 spawn 视觉特效实体。
+3. **调研**：引擎 champion 渲染染色的实现（独立 skin？render flag？），找社区 mod
+   给 champion 变色的先例；若存在 API 途径（如 ReplaceSpritesheet 预红化贴图）再评估。
+
+**当前代码状态**：v1.3.2 的直写+存档恢复机制对普通 68.1.0 无害（等效原行为），
+对 68.1.1 无效也无害，**保留在代码里**；预警线 SetColor(白) 同理保留（若方案 1 生效
+则需评估两者相互作用）。已部署游戏目录（md5 `7e5695d3`），**未上工坊**（线上仍 v1.0.3）。
 
 ## 七、文件地图
 
