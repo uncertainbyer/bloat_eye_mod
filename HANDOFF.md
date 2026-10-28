@@ -10,8 +10,8 @@
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏）；v1.3.1 预警线调形已回退；**v1.3.3 实测通过**（绿变体两 bug 修好，§三·补八），当前部署=v1.3.3（md5 `1f8a387a`） |
 | 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 本轮没重测（代码路径自 v1.3.0 未变，理论无回归） |
-| 待办 | 扫掠 mod 上工坊 **v1.0.4**（线上仍 v1.0.3，需用户明确说"发布"，§六A 流程） |
-| 创意工坊 | 两个条目均已上线：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3** |
+| 待办 | **无**。扫掠已发 **v1.0.5**（含绿变体修复），眼睛线上 v1.2.2 |
+| 创意工坊 | 两个条目均已上线：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**（绿变体修复，§六·补四） |
 | GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
 
@@ -642,6 +642,50 @@ Lua 侧 SetColor / 直写 sprite.Color 依然全部无效（v1.3.2 实测两次�
 - **下一步：把 v1.3.3 上工坊**（线上仍 v1.0.3 → 会回写成 v1.0.4）。流程见 §六A，
   `dist/workshop-candidates/sweep/metadata.xml` 的 description/version 需要按批次改，`change-notes.user.json` 加 sweep 键文案。
   **必须用户明确说"发布"才加 `-Publish`。**
+
+## 六·补四 扫掠 v1.0.4→v1.0.5 发布成功（2026-10-28 17:10，绿变体修复上线）
+
+**流程**：`-Variant sweep` 单变体发布（zh 没动），一次通过，全程无焦点抢占失败。
+
+**成功判据（三条全绿）**：
+
+| 判据 | 结果 |
+| --- | --- |
+| 上传器回写版本号 | `1.0.4` → **`1.0.5`**（+0.0.1，成功尾声） |
+| Steam API `time_updated` | **`1793178605`（2026-10-28 17:10:05）** |
+| `hcontent_file` | `5724311181034256454` → **`7503552811010584615`** |
+| `file_size` | `620086` → **`630778`** |
+| `hcontent_preview` | `11320648326422287878` **未变**（`preserveRemotePreview=true`，符合预期） |
+
+**线上描述验证（用 Python 抓页面，比 PowerShell 更稳）**：
+`bb_paragraph` ×3、`<br>` ×17、字面 `[p]`/`[b]` **0 次**，新增的「普通充血怪与绿色变体都适用」条目已生效。
+脚本（可复用）：
+
+```python
+# 用 venv python，带浏览器 UA 抓 workshop 页面
+seg = re.search(r'class="workshopItemDescription"(.*?)</div>', html, re.S).group(1)
+```
+
+**新坑（重要）：上传器回写会破坏 CRLF。**
+发布前我把 metadata 全文转成纯 CRLF（29/0），上传器回写版本号后又变成 **19 CRLF + 10 裸 LF**
+（描述文本节点内的换行被写成 LF）。虽然这次线上渲染正常（因为上传用的是转好的文件），
+但**下次发布前必须再转一遍 CRLF**，否则描述可能被折叠成一行。命令：
+
+```bash
+python -c "
+p='dist/workshop-candidates/sweep/metadata.xml'
+raw=open(p,'rb').read().decode('utf-8')
+open(p,'wb').write(raw.replace('\r\n','\n').replace('\n','\r\n').encode('utf-8'))"
+```
+
+**本次发布内容**：`main.lua` = v1.3.3（md5 `1f8a387a`）；描述新增绿变体条目；
+更新说明（`change-notes.user.json` 的 `sweep`/`sweep-en`）写的是"修复绿色变体两处观感问题，玩法数值无改动"。
+
+**证据目录**：`artifacts/workshop-release/20261028-170921/`（`release-manifest.json` 含 Before 快照 +
+`sweep-preview-before.png`）。注：本次**没有** before-upload 过程截图（zh 那次有 3 张），
+toolkit 只在特定路径下截图，不影响判定。
+
+**git**：`b1c536e`（候选）→ `2bcc5d9`（采纳回写）。
 
 ## 七、文件地图
 
