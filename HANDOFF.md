@@ -1,4 +1,4 @@
-# Bloat 拆分为两个独立 mod（2026-10-28 中午：眼睛 v1.2.2 **已发布上线**；扫掠 v1.3.0 回退版待实测 + 首发待做）
+# Bloat 拆分为两个独立 mod（2026-10-28：眼睛 v1.2.2 + 扫掠 v1.3.0 **均已发布上线**；扫掠 v1.3.0 回退版待回归实测）
 
 > 给下一次会话/明天实测用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态。
@@ -9,10 +9,10 @@
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod v1.1.0 实测通过；v1.2.0 门槛实测有效；**v1.3.0 实测全通过**（门槛黑名单/扫掠全流程/压制零泄漏，见 §三·补四）；**v1.3.1 预警线调形经用户对比后已回退**（2026-10-28），当前部署=v1.3.0 行为；眼睛 mod 眼环逻辑未动 |
-| 待解决 | ① 扫掠 mod 首发未做（§六B，需手动 ModUploader）② 扫掠 v1.3.0 回退版回归实测（加载/门槛/预警线观感） |
-| 创意工坊 | 眼睛条目 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) **线上 = v1.2.2（描述修正版，2026-10-28 12:15 上传）**；扫掠 mod 尚未建条目（首发候选已备好，§六B） |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD=7c21468 |
-| 发布工程 | toolkit 全链路已实证；**扫掠 mod 需要新开工坊条目**（用户明确：不急） |
+| 待解决 | ① 扫掠 v1.3.0 回退版回归实测（加载/门槛/预警线观感保持原样） |
+| 创意工坊 | **两个条目均已上线**：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**（描述修正版）；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.3**（首发 + 实机截图预览图） |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，远端 HEAD 见 git log；toolkit 仓库 = 7db1409 |
+| 发布工程 | toolkit 全链路实证（含双变体、含预览图更换）；**预览图更换触发 toolkit 修复**（§六·补三） |
 
 ## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
 
@@ -449,6 +449,35 @@ metadata 1.0.0 + 预览图，§六B），同样需要 Steam 在线 + 手动 ModU
   改用 PowerShell `Invoke-WebRequest` + 浏览器 UA 抓 HTML，正则会命中
   `class="workshopItemDescription"`，看返回的是 `<p class="bb_paragraph">`（渲染成功）
   还是字面 `[p]`（失败）。本次结果：`[p]→<p class=bb_paragraph>`、`[b]→<b>`、换行→`<br>`，全部正常。
+
+## 六·补三 扫掠 mod 首发成功 + 预览图更换（2026-10-28 12:24~12:42，本次会话）
+
+**首发（手动 ModUploader，12:24 上线）**：按 §六B 手动流程一次成功，上传器自动回写
+`id=3828686827`、`version 1.0.0 → 1.0.1`。发布档案 `variants` 已追加 sweep 变体
+（descriptionMarker=扫掠硫磺火），**之后的更新全部走 toolkit**。
+
+**首发后补两次 toolkit 更新**：
+- **v1.0.2（12:37）**：描述排版修复（BBCode `[p]` + `[b]`、CRLF——首发用的 metadata 是 LF，换行又被折叠）、
+  补 `<tag id="Bosses"/>`（首发漏了标签）。
+- **v1.0.3（12:42）**：预览图更换为实机截图 2560×1440（原图 `artifacts/screenshots/`，
+  旧图 `artifacts/preview_sweep_v1_old.png`）。
+
+**预览图更换踩的坑 + toolkit 修复（重要）**：
+1. `preserveRemotePreview: true` 的完整语义是"**预览图永不更换**"——预检要求 local=remote，
+   且 adapter 上传时**故意回传远端旧图副本**（`$Item.Facts.RemotePreviewPath`）。
+   只把策略改成 false 只放过了校验，加载源还是旧图 → v1.0.2 上传后 `hcontent_preview` 纹丝不动
+   （但 `file_size` 变了：上传器把候选目录整个打包，新 preview.png 进了 mod 包却不进展示位）。
+2. **修复**（toolkit 仓库 `7db1409`，Run-Tests 通过）：
+   - `WorkshopRelease.psm1`：items 增加 `UpdatePreview=(-not $preservePreview)` 传给 adapter；
+   - `IsaacModUploaderAdapter.psm1`：Choose Preview 步骤按标记加载 `$Item.Facts.PreviewPath`（候选新图）。
+3. **操作顺序**：换图时 profile 置 `preserveRemotePreview=false` → 发布 → 核实
+   `hcontent_preview` 变化 + 下载线上图比对字节数（本次 588888 字节与本地完全一致）→ **改回 true**（已改回）。
+
+**核实预览图是否真的换了**：Steam API 的 `preview_url` 可能不变（CDN 缓存），要对比
+`hcontent_preview`（UGC ID，变了才是真换了）或直接下载 URL 比字节数。
+
+**v1.0.3 版本号语义**：线上 1.0.3 但代码仍为 v1.3.0 行为（metadata 版本与代码版本从此分开演化，
+工坊版本号只表示"发布批次"）。
 
 ## 七、文件地图
 

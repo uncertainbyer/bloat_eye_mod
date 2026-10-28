@@ -12,7 +12,7 @@
   },
   "policies": {
     "requireCleanPushedHead": true,
-    "preserveRemotePreview": false
+    "preserveRemotePreview": true
   },
   "hooks": [
     {

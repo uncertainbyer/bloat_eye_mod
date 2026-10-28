@@ -21,7 +21,7 @@ The Bloat gains a sweeping brimstone attack: after a 1.5s charge (red pulse + ai
   Standalone mod, pairs well with &quot;Bloat Eye Maw Ring&quot;
 - 娱乐向，未做平衡。Fun mod, not balanced.
 - 基于原版激光实体，无自定义美术资源。Built on vanilla laser entities, no custom art.[/p]</description>
-    <version>1.0.2</version>
+    <version>1.0.3</version>
     <visibility>Public</visibility>
     <tag id="Bosses"/>
 </metadata>
