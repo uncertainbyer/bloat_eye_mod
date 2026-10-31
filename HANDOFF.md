@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：m1.2 手感修复已实测通过；**m1.3 向心环爆已实现待实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 已部署待实测——预警线伤害不对称修复 + 环爆改外扩张嘴预警）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
@@ -32,22 +32,20 @@ m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别�
 ### 0.3 下一轮该做的事（按优先级）
 
 1. ~~普通 68.1.0 回归~~ **✅ 已通过**（2026-10-31 日志：3 窗口全流程成套，direct-spr.Color 路径正确，零泄漏零报错）。
-1.5. **⚠ m1.3 首验失败 → m1.3a 修复待复测（2026-10-31 14:30 前后那轮）**：3 次 burst 窗口全部"开局零圈"，
-   boss 卡死在 burst 状态只能杀掉重开。**根因（高置信）= `LaserSubType` 枚举在本构建为 nil**
-（本构建已知坑：SlotVariant/CARD_BLANK_RUNE 同款；眼睛 mod 一直有 `(LaserSubType and ...) or 3` 防呆所以没踩），
-裸用枚举 → spawnBurstRing 第一帧抛 index nil → while 循环每帧中断 → 一圈不出、window end 走不到。
-⚠ 该轮日志已被后续重启覆盖、未快照——m1.3a（md5 `5aa69798…`，loaded 串 v0.1.0-m1.3a）已部署待复测；
-复测时若仍零圈，测完立刻 `python tools/save_log.py` 并把 `Error in "PostNPCUpdate"` 行发我。
-**预警线伤害**：该轮 `blocked aim-laser damage` 计数 = 0（拦截钩子在位但零触发）——若复测时贴红线仍掉血，
-把当时的掉血时机（蓄力期？开火期？）记下来一起给我；若贴线不掉血则 m1.2 的拦截仍有效、只是上轮没贴到。
-2. **向心环爆首验（m1.3 新增，下一轮重点）**：`gate pass ... attack=burst` → `burst start` → 3×`burst ring spawn`（逐个出现，间隔 20 帧）
-   → 圈从 260 向心收缩、`burst ring damage on`（age=11）→ `window end ... rings=3`；攻击与接力扫轮换出场
-   （gate pass 行新增 `attack=` 字段）。68.1.1 的圈会被染绿=有意保留。数值都在 `CFG.burst*`。
-
-   判据照 §三·补八 的日志表 + §10.7 那五条。**这是旧 mod 与新 mod 共有的唯一空白。**
-2. **可选数值加压**（手感已达标：用户体感「现在差不多能跑开了」）：想更难躲就按顺序调，**只调数值不动结构** ——
-   `sweepBeamGapDeg` 45→30 → `sweepArcDegrees` 110→90 → `sweepBeamMaxDistance` 480→380。
-3. **M1 的下一个攻击**（§九「后续攻击逐个加」第一条 = 向心环爆：复用眼睛 mod 的黑圈代码反向用）。每加一个实测一次。
+2. ~~环爆首验~~ **m1.3 实测结论**：环爆机制跑通（`burst ring spawn` ×1 + `damage on`，战斗提前结束只见第 1 圈），
+   但两点反馈 → **m1.4 重设计并已部署（本轮重点）**：
+   - 环爆无预警 → 加"张嘴 1 秒"telegraph（burstCharge 30 帧：定身+张嘴+红脉冲）；
+   - 黑圈方向反了（做成了向心收缩）→ 改为**从 boss 中心向外扩张**（20 → 260，90 帧，边缘外扩 ≈2.7px/帧 可跑赢）；
+   - **预警线伤害不对称实锤**（绿无伤/普通有伤）→ 根因=挂 Parent 的激光伤害归属到 boss、
+     TAKE_DMG 的 isAim 判定落空 → **m1.4 修法=预警线无条件脱钩**（普通变体无副作用：窗口内 boss 钉死、
+     holdAimLaser 逐帧钉角度、位置恒定）。
+3. **m1.4 实测判据**：`loaded ... m1.4` → `gate pass` → `burst start`（张嘴 1 秒+脉冲）→ `burst rings begin` →
+   3×`burst ring spawn`（逐个出现）→ 圈**向外**扩张、`burst ring damage on`（age=11）→ `window end ... rings=3`；
+   **两种变体贴预警线都不掉血**（`blocked aim-laser damage` 在两种变体的窗口都应出现）；
+   若普通变体仍掉血 → 把当时 `blocked`/`window end` 行发我（说明归属还有第三种形态）。
+4. **可选数值加压**（手感达标后）：扫掠按 §10.7 顺序；环爆按 `burstRingMaxRadius` 260→300 →
+   `burstRingSpacing` 20→15 → `burstRingCount` 3→4。
+5. **M1 之后的攻击**（§九清单剩余：幻影矢轮射、68.11 小眼骚扰、血量分档变色）。
 
 ### 0.4 等用户拍板（~~四条~~ 剩两条，我都没动手）
 
@@ -990,6 +988,28 @@ check_lua 的配平检查能立刻抓出来**。
 **版本**：代码串 v0.1.0-m1.3；metadata 仍 0.1.0；部署 md5 `e5382e22…`（1,105 行 LF，src==dst）；
 git `60f8ddc→dc48005`（amend loaded 串后 force-with-lease 补推）。
 
+
+### 10.10 m1.4：预警线不对称修复 + 环爆改外扩（2026-10-31，待实测）
+
+**① 预警线伤害不对称（绿无伤/普通有伤）根因实锤**：apo 的 aim 生成是条件脱钩——
+`if d.engineTinted and CFG.aimChampionDetach then source = nil`。普通 68.1.0 不脱钩 → 激光挂 boss 名下 →
+引擎把激光伤害的来源归属到 **boss**（不是激光）→ TAKE_DMG 钩子的 `isAimLaserSource` 看到的是 boss NPC →
+`ld.isAim` 判定失败 → 拦截不命中。绿变体脱钩 → 来源=激光 → 拦截命中。**修法：无条件脱钩**
+（`local source = nil`），普通变体脱钩无副作用（窗口内 boss 钉死、holdAimLaser 逐帧钉角度、位置恒定）。
+TAKE_DMG 钩子本体不动（m1.2 起对"来源=激光"的拦截已实证有效）。
+
+**② 环爆重设计（用户需求：先张嘴 1 秒 → 黑圈向外扩张）**：
+- 状态拆两段：`burstCharge`（30 帧=1 秒：定身+张嘴 0~7 帧+红脉冲，复用 charge 视觉、phaseTotal 按状态取）
+  → `burst`（放圈阶段：N 圈按 spacing 逐个出现）；
+- 圈的驱动从向心收缩改为**向外扩张**：`Radius = Min + (Max-Min) × age/life`（20 → 260，90 帧，
+  边缘外扩 ≈2.7px/帧 < 玩家 6px/帧，可跑赢或从圈缝穿过）；CFG 键改为
+  `burstChargeFrames/burstRingMinRadius/burstRingMaxRadius`（原 StartRadius 删除）；
+- loaded 串=v0.1.0-m1.4。**实测判据**：`loaded ... m1.4` → `gate pass` → `burst start`（张嘴 1 秒+脉冲）→
+  `burst rings begin` → 3×`burst ring spawn`（逐个）→ 圈向外扩张、`burst ring damage on`（age=11）→
+  `window end ... rings=3`；**两种变体贴预警线都不掉血**（`blocked aim-laser damage` 在两种变体的窗口都应出现）；
+  若普通变体仍掉血 → 把当时 `blocked`/`window end` 行发我（说明归属还有第三种形态）。
+
+**部署**：md5 `85b5a3d6…`（1,124 行 LF，src==dst）；git 提交已推。**Lua 需重启游戏生效。**
 
 ### 10.8 本轮环境侧的事（2026-10-31，与 mod 代码无关但会影响下一轮排障）
 
