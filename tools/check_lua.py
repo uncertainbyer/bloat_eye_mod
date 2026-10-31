@@ -20,6 +20,9 @@ REQUIRED = {
     "bloat_brimstone_sweep": ("MC_POST_NPC_INIT", "MC_NPC_UPDATE", "MC_POST_UPDATE",
                               "MC_POST_LASER_UPDATE", "MC_POST_RENDER",
                               "MC_POST_TEAR_INIT", "MC_POST_PROJECTILE_INIT"),
+    "bloat_apocalypse": ("MC_POST_NPC_INIT", "MC_NPC_UPDATE", "MC_POST_UPDATE",
+                         "MC_POST_LASER_UPDATE", "MC_POST_RENDER",
+                         "MC_POST_TEAR_INIT", "MC_POST_PROJECTILE_INIT"),
 }
 
 

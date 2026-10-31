@@ -1,8 +1,76 @@
-# Bloat 两个独立 mod（2026-10-28 收尾：绿变体观感 bug v1.3.3 修好并已实测，工坊两 mod 均为最新——**当前无待办**）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：M1 骨架已建成并部署，v0.1.0-m1.2 手感修复**已实测通过**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **§四 现在只剩一件顺手的小事（普通版回归），其余历史段落只作留档。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.7/10.8）→ §八/§九（规划）。**
+> §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
+
+## 〇、交接快照（2026-10-31 09:50 写，**新对话先读这一节**）
+
+**一句话**：`mods/bloat_apocalypse` **v0.1.0-m1.2 已建成、已部署、已实测通过**（两轮手感缺陷 —— 预警线有伤害、双束对扫躲不掉 —— 全部修完）。
+本节之后没有任何代码待落盘；下一轮的活是 **测试 + 提交 + 数值微调**，不是改结构。
+
+### 0.1 部署态（本轮逐条实测核过，md5 一致 = 无需重新部署）
+
+| mod | 游戏目录状态 | main.lua | 备注 |
+| --- | --- | --- | --- |
+| `mods/bloat_apocalypse` | **ENABLED** | `f0fa51ce898f4d213f6a7756da9a85c0`（51,807B / 1,000 行 / LF）src==dst | CFG **32 键**；metadata `f2903210…`（1,227B / CRLF），`<version>` 仍写 `0.1.0` |
+| `mods/bloat_brimstone_sweep` | **DISABLED**（`disable.it` mtime 2026-10-29 23:22，用户主动关的）| `1f8a387a…`（39,850B）src==dst | 场上只有 `bloat_apocalypse` 一个 68.1 驱动 —— 这是刻意的 |
+| `mods/bloat_eye_maw_ring` | ENABLED | `74b834d8…`（8,159B）src==dst | 68.11 眼睛环；**红线目录，一字节没改过** |
+
+游戏 = Repentance+ `v1.9.7.17`；`options.ini` 的 `EnableMods=1` + `EnableDebugConsole=1` 都在。
+
+### 0.2 ⚠ 唯一存世副本 = 未提交的 m1.2（本轮查到的新事实，比看起来重要）
+
+`mods/bloat_apocalypse/` 在 git 里是 **`??`（untracked）**，从没提交过。m1.1 那份代码（md5 `0155687561b7db7d9c18fe334527c952`，43,900B）
+**已经找不回来了** —— 部署副本被 m1.2 覆盖、仓库里又没提交，只剩本文档记录的 md5。
+→ **下一轮第一件事建议提交 git**（HEAD=`bfd2da0`；待提交 `?? mods/bloat_apocalypse/` + `M HANDOFF.md` + `M PLAN_bloat_final_boss.md` + `M tools/check_lua.py`）。
+  提交是改状态操作：先给方案、等用户批准再动。
+
+### 0.3 下一轮该做的事（按优先级）
+
+1. **普通 68.1.0 回归**（m00014，用户置后）：进游戏 `spawn 68.1`。
+   m1.1、m1.2 两轮实测**都只覆盖 68.1.1**（`sub=1 tinted=true overlay=true`）→ `resetBossColor` 的存档/恢复路径仍未验到。
+   判据照 §三·补八 的日志表 + §10.7 那五条。**这是旧 mod 与新 mod 共有的唯一空白。**
+2. **可选数值加压**（手感已达标：用户体感「现在差不多能跑开了」）：想更难躲就按顺序调，**只调数值不动结构** ——
+   `sweepBeamGapDeg` 45→30 → `sweepArcDegrees` 110→90 → `sweepBeamMaxDistance` 480→380。
+3. **M1 的下一个攻击**（§九「后续攻击逐个加」第一条 = 向心环爆：复用眼睛 mod 的黑圈代码反向用）。每加一个实测一次。
+
+### 0.4 等用户拍板（四条，我都没动手）
+
+- **④ 月蛭砍不砍**（§八 建议砍）。
+- `D:\dsh-workspace\bloat_eye_mod\%SystemDrive%\` 异常目录（4 个文件，`ProgramData\...\cversions.2.db` 之类）：删不删 + 要不要加 `.gitignore`。
+- `mods/bloat_apocalypse/metadata.xml` 的 `<version>`（现 `0.1.0`）何时与代码串 `v0.1.0-m1.2` 对齐；**何时发布**（发布必须用户明确说「发布」，见 §九 红线）。
+- git 是否现在提交（见 0.2）。
+
+### 0.5 本轮新查到的环境事实（别重复劳动，细节在 §10.8）
+
+- **CC Safety Net 声明 `run_code` 是无效动作**：已 `rule tool add run_code`、`rule verify` 全绿，但审计日志仍零条 run_code。
+  根因 = 它的 DSH 适配器 extract 只认 `bash`/`pwsh` 两个名字，`code` 参数映射不成命令。run_code 里嵌套的 ops_bash 调用**会**被审计。
+- **两个已发布 mod 的本地部署副本 `metadata.xml` 落后于仓库**：sweep 仓库 `<version>1.3.3` vs 部署副本 `1.0.0`（其余字段逐字节相同）；
+  ring 仓库=部署=`1.1.0`。工坊线上分别是 sweep **v1.0.5** / 眼睛 **v1.2.2**（`dist/workshop-candidates/{sweep,zh}/metadata.xml`）。
+  只影响本地 mod config 界面显示的数字，不影响工坊；且属**红线目录**，未经批准别去“对齐”。
+- 当前 `log.txt`（mtime 2026-10-31 09:39，4,663 行）是**又一次空跑**：5 条 `[bloatapo]` 全是加载行、零攻击窗口、末行 `Isaac has shut down successfully`。
+  无实测价值，故**故意没快照**。唯一有效证据 = `artifacts/logs/log_20261031-085937.txt`（60,216B，m1.2 实测通过那轮）；
+  `log_20261031-092918.txt` 同样是空跑，别当成“没生效”的证据。
+
+### 0.6 接手后的三条只读自检（期望值已写死）
+
+```powershell
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 176 开/176 闭 + 7 回调；sweep 126/126；ring 27/27）
+git status --porcelain=v1            # 期望恰好 5 条：M HANDOFF.md / M PLAN_bloat_final_boss.md / M tools/check_lua.py / ?? %SystemDrive%/ / ?? mods/bloat_apocalypse/
+git rev-parse --short HEAD           # 期望 bfd2da0
+```
+
+部署核对：游戏目录 `bloat_apocalypse\main.lua` md5 应为 `f0fa51ce…`（与仓库一致）。
+改完 lua 必过的语法闸门（本机无 lupa）：`D:\dsh-workspace\johnny_mod\tmp\pylibs\bin\luaparser.exe <file> -o artifacts/ast_x.json`，stderr 空 = 语法 OK。
+日志快照：`python tools/save_log.py` → `artifacts/logs/log_<ts>.txt` + `.bloat.txt`（`[bloat` 前缀全收）。
+
+### 0.7 红线（照 §九 原文，任何时候有效）
+
+- **不改** `mods/bloat_eye_maw_ring/`、`mods/bloat_brimstone_sweep/` 的任何文件（它们有同样的预警线伤害 bug，故意不碰）。
+- 血量、攻击节奏全部走 CFG 常量；**校准期只调数值不改结构**。
+- 发布 = 用户明确说「发布」才做；其余流程见 §五/§六。
 
 ## 一、现状速览
 
@@ -10,9 +78,10 @@
 | --- | --- |
 | 结构 | **已拆成两个互不依赖的 mod**：`bloat_eye_maw_ring`（眼睛发黑圈）/ `bloat_brimstone_sweep`（本体扫掠硫磺火） |
 | 玩法代码 | 扫掠 mod：v1.1.0 / v1.2.0 / v1.3.0 实测通过；v1.3.1 已回退；**v1.3.3 实测通过**（绿变体两 bug 修好，§三·补八），当前部署=v1.3.3（md5 `1f8a387a`）；眼睛 mod 线上=30fps 修正版（v1.2.2），与 `mods\` 源码一致（§三·补二 的"不一致"已随 v1.2.0 发布消除） |
-| 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 本轮没重测（代码路径自 v1.3.0 未变，理论无回归），下次顺手 `spawn 68.1` 看一眼 |
-| 待办 | **无**。工坊两 mod 均为最新：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**（含绿变体修复，§六·补四） |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `a0d8d11`（已推 origin，工作树干净）；toolkit 仓库 = 7db1409 |
+| 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 —— **旧扫掠 mod 与 `bloat_apocalypse` 到 m1.2 实测为止都只验到 68.1.1**（代码路径自 v1.3.0 未变，理论无回归），下次顺手 `spawn 68.1` 看一眼（不阻塞新项目） |
+| 待办 | **两个已发布 mod 无待办**（工坊最新：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**）。**新项目 `mods/bloat_apocalypse` 已建到 v0.1.0-m1.2 且实测通过**（§十，最新 10.7/10.8）；未提交、未发布 |
+| 终极 Boss | 双形态（Peep 3.5k → Bloat 7.5k，总 ~1.1 万）已拍板；入口=自定义挑战、双手=裁 Bloat 贴图、结构=`bloat_apocalypse`。**M1 骨架已建成 = v0.1.0-m1.2（Bloat 狂暴单体 + 同向接力双束），两轮手感缺陷已修完并实测通过**。下一步见 §10.7 末段调参顺序 / §10.6 旧账 |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `bfd2da0`（HANDOFF 收尾提交）；**工作树脏未提交**：`M HANDOFF.md`、`M PLAN_bloat_final_boss.md`、`M tools/check_lua.py`、`?? mods/bloat_apocalypse/`、`?? %SystemDrive%/`（后者是异常目录，等用户拍板，见 §10.8 附近备注）；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证：双变体、预览图更换（§六·补三）、单变体发布 `-Variant`（§六·补四）、CRLF 回写坑（§六·补四） |
 
 ## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
@@ -272,7 +341,7 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
 ## 三·补三 工程债（对照 REUSABLE-assets 核出来的）
 
 1. ~~**git 未提交**~~ **已解决**（2026-10-28）：全部历史改动已分批提交推送，当前工作树干净、
-   HEAD=`a0d8d11` 已推 origin，发布门禁可随时通过。
+   HEAD=`a0d8d11` 已推 origin，发布门禁可随时通过。（2026-10-29 又产生未提交的文档改动，见 §一 GitHub 行）
 2. **扫掠 mod 首发不能走 toolkit**（与 §六B 旧描述冲突）：REUSABLE §4.8 明确
    "工具链**只支持更新已有条目**，**首发必须手动**跑 ModUploader.exe（Load metadata → preview →
    notes → Upload → 从网址拿 ID，上传器回写真 ID 后再交给 toolkit 管理）"。
@@ -285,7 +354,7 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
    两个 mod 都收），已改成 "bloat lines"。另注意：**快照必须在重启游戏之前做**——
    本次 v1.2.0 测试的 185 行日志就是被 18:13 的重启覆盖掉的，好在覆盖前已把关键行抄进 §一·补一。
 
-## 四、下次实测（只剩一件顺手的小事）
+## 四、旧 mod 的顺手回归（不阻塞新项目；新项目从 §九 开始）
 
 > v1.3.3 的完整测试清单已在 2026-10-28 17:03 **全部通过**（判据见 §三·补八），旧清单已删。
 
@@ -321,6 +390,8 @@ AI 状态机确实也在继续走（这解释了"续跳"），但**光钉位置�
   `(color,duration,priority,fadeout,share)`，**priority 给 1 会被原版 AI 的染色盖掉**；
   多返回值函数必须 `local a,b = f()` 直收；NPC 表现要"钉死 Position"而非只清 Velocity
 - **原版 boss 定身拦不住开火**：AI 只要"看到"玩家就会喷硫磺火，与是否被冻结无关 → 必须逐帧清激光
+- **屏震**：`Game():ShakeScreen(duration, intensity)`；`(5,2)` 几乎无感、`(12,10)` 才明显
+  （johnny_mod 实证参数）。M1.5 过渡演出用 `(12,10)` 起步，即 Mama Mega 同款体感
 - **anm2 关键帧语义**（容易看错）：`<Frame>` 每条是**关键帧**，`Delay` = 持续帧数（不是每帧一条）；
   `XPivot/YPivot` 是**源图像素**；`XScale/YScale` 是**百分比**；源图矩形是 `XCrop/YCrop` 不是 X/Y
 - **github.com 间歇断连**（api.github.com 通/git 断=正常现象）：探测循环等窗口  
@@ -669,14 +740,14 @@ toolkit 只在特定路径下截图，不影响判定。
 | `tools\verify-workshop-candidates.ps1` | 发布 verify 钩子（只读校验候选完整性） |
 | `tools\workshop-release-profile.json` | toolkit 发布档案（双变体：zh=3827076565、sweep=3828686827） |
 | `tools\change-notes.user.json` | 更新说明（发布时用） |
-| `PLAN_bloat_final_boss.md` | 终极 boss 方案全文（月领主映射 / M1~M4 路线 / 决策点，见 §八） |
+| `PLAN_bloat_final_boss.md` | 终极 boss 方案全文（月领主映射 / M1~M4+M1.5 路线 / 双形态设计 §三·补 / 决策记录 §四·补，见 §八/§九） |
 | `artifacts\` | 证据目录 + 动画拼图 + 日志快照（gitignore） |
 | `D:\dsh-workspace\game-modding-toolkit\` | 发布工具链（PS7；ModUploader 在游戏目录 tools\ModUploader\） |
 
 > 注：旧的合并版源码 `mod\` 已删除（内容已拆到 `mods\` 两个目录）；
 > 需要时可用 `git checkout HEAD -- mod` 从 git 恢复。
 
-## 八、终极 Boss 方案（已立项未实施，2026-10-28）
+## 八、终极 Boss 方案（已立项未实施，2026-10-28；2026-10-29 已拍板并加双形态）
 
 用户想把充血怪做成终极 boss，参照泰拉瑞亚月亮领主（terraria.wiki.gg/zh/wiki/月亮领主）。
 **完整方案在 `PLAN_bloat_final_boss.md`**，此处只存要点与状态：
@@ -685,15 +756,231 @@ toolkit 只在特定路径下截图，不影响判定。
   幻影死亡射线（蓄力 3s + 0.33s 无伤 + 扫 120°）与 v1.3.0 扫掠硫磺火参数几乎一字不差；
   弱点眼直接用 **68.11 眼睛实体**（Bloat 招牌意象天成）；眼死后的"克苏鲁真眼"=狂暴版眼睛；
   幻影眼群直接 spawn 原版追人苍蝇（AI 白嫖零代码）。**零新美术**
-  （Bloat 本体放大当头、现成小 boss 放大当双手、Mom's Heart 缩放当核心）。
+  （Bloat 本体放大当头、Mom's Heart 缩放当核心、双手从 Bloat 贴图裁）。
 - **唯一真工程量**：多部件协同（部件生死时序 / 阶段门控 / 多实体动画与位置）——
   全是已验证模式的组合（门控/POST_UPDATE/压制/动画时间轴/钉死 Position/错相计时器）。
-- **路线**：M1 单体狂暴版（先验手感）→ M2 三部件战（双手无敌载体+弱点眼开合周期+狂暴真眼错相）
-  → M3 核心阶段（三眼灭 → Mom's Heart 解锁 → 终极模式）→ M4 打磨（演出/平衡/召唤）。
-- **实施前需拍板 5 件事**（PLAN §四）：
-  ① 视觉主题：Bloat 神格化（全 Bloat 系，倾向此）vs 缝合现成 boss；
-  ② 数值基准：按 3~5 分钟战斗时长反推，用"总血量=X 颗红心"表达；
-  ③ 月蛭砍不砍（建议砍，以撒禁疗实现脏）；
-  ④ 召唤方式（新道具/挑战/替换层 boss）；
-  ⑤ 工程结构：建议第三个独立 mod `bloat_apocalypse`，**复制**扫掠代码起步（零耦合惯例）。
+- **路线**：M1 单体狂暴版（Bloat 形态先验手感）→ **M1.5 双形态**（Peep 加强版序章 → 眼睛弹出 →
+  Bloat 神格化，屏震用 Mama Mega 同款 `ShakeScreen(12,10)`）→ M2 三部件战 →
+  M3 核心阶段 → M4 打磨。详见 PLAN §三/§三·补。
+- **实施前需拍板 5 件事（PLAN §四）→ 2026-10-29 已拍板（详见 PLAN §四·补）**：
+  ① 视觉主题 = **Bloat 神格化**（头=本体放大、核心=Mom's Heart、三眼=68.11、**双手=从 Bloat 贴图裁手做自定义 NPC**）；
+  ② 数值 = **接近 Hush 量级**（总血 ~1.1 万 = Peep 3.5k + Bloat 形态 7.5k；7.5k 到 M2/M3 再拆双手/三眼/核心）；
+  ③ 召唤方式 = **自定义挑战**；
+  ④ 月蛭建议砍（待最终确认）；⑤ 工程结构 = 第三个独立 mod `bloat_apocalypse`（按建议执行）。
+- **⑥ 战斗结构（10-29 新增）= 双形态换体**（非 Hush 式同实体换招）：详见 PLAN §三·补；三个坑——
+  Peep 别真死（门锁/结算）、血条换体重置、阶段 1 保持机动不钉死。
+- **新增两个前置技术探路（M1 期间并行做）**：A. 自定义 NPC + 自定义 anm2（裁手部贴图）；
+  B. 自定义挑战 + 自定义房间/竞技场布局。
 - **前置**：✅ 已满足（扫掠 v1.3.3 实测通过，M1 直接以扫掠 mod 代码为地基）。
+
+## 九、下一步：终极 Boss M1 开工清单（2026-10-29 交接，零代码起步）
+
+> 完整方案/拍板/设计细节在 `PLAN_bloat_final_boss.md`（§三·补 = 双形态设计、§四·补 = 决策表）。
+> 现状：`mods/bloat_apocalypse/` **还不存在**；两个已发布 mod 不受影响，M1 与它们零耦合。
+> ⚠ 本节的"还不存在/待建"已被 **§十** 取代（2026-10-30~31：骨架已建成、已部署、
+> 首轮实测 → v0.1.0-m1.1 → v0.1.0-m1.2 手感修复**已实测通过**）。本节保留作开工清单的历史记录，
+> **其中"第一里程碑：双对扫"已被 m1.2 的同向接力取代（见 §10.7），别照它施工。**
+> **M1 不需要 Peep、不需要自定义 NPC/自定义挑战，因此不被任何探路阻塞，可直接开工。**
+
+**M1 目标**：Bloat 单体狂暴版（最终形态的阶段 2），血量 ~7.5k，普通 boss 房 90~120 秒打完。
+验收 = 手感像"充血怪疯了" + 帧率不炸 + 数值可校准。
+
+### 第一步：骨架（建议一次会话内完成）
+1. 建 `mods/bloat_apocalypse/{main.lua, metadata.xml}`：metadata 版本 `0.1.0`、name/description 占位；
+   日志标签统一 `[bloatapo]`（`[bloat` 前缀天然被 `save_log.py` 收录）。
+2. 从 `mods/bloat_brimstone_sweep/main.lua` **复制**（不是引用）这套已验证模块：
+   CFG 头部、`isBloatBody()`、`sweepGate()`、overlay 红脉冲（`pulseMode` + `Sprite:RenderLayer`）、
+   自管动画时间轴（Play(reset)+SetFrame）、`killBossLaser()/purgeBossLasers()`、`MC_POST_UPDATE` 清扫。
+3. 校验：`python tools/check_lua.py`（确认它扫 `mods/*/main.lua` 能覆盖新目录）+ lupa SYNTAX OK。
+
+### 第一里程碑：双对扫可玩闭环
+- 控制台 `spawn 68.1` → 空闲 8 秒 → **双对扫死亡射线**（两道扫掠 180° 相位差反向转）打出；
+  伤害规则（10 帧无伤后一红心）、压制原版攻击、窗口结束全部正确；
+- `spawn 68.1.1` 同一套必须走 overlay 分支（`charge start ... overlay=true`）；
+- 判据照 §三·补八 的日志表：零 `unsuppressed laser`、零 `Error in "..."`。
+
+### 后续攻击逐个加（每加一个实测一次）
+- 向心环爆：复用眼睛 mod 的黑圈代码，反向用（环向玩家收缩）
+- 幻影矢轮射：tear + 按玩家速度预判提前量
+- 68.11 小眼骚扰：定时 spawn 2 只、限时存活
+- 66%/33% 两档：overlay 换色（绿→暗红→白热）+ 每档加一轮攻击
+
+### M1 之后（暂不动）
+- **M1.5**：Peep 加强版序章（3.5k）+ 换体过渡（眼睛弹出 → `ShakeScreen(12,10)` → Bloat 登场，
+  门锁/血条交接，见 PLAN §三·补）
+- **M2**：双手（裁 Bloat 贴图做自定义 NPC）+ 三弱点眼（68.11）
+- **M4**：自定义挑战入口 + 自定义房间（两个探路不阻塞 M1，可并行）
+
+### 红线
+- 不改 `mods/bloat_eye_maw_ring/`、`mods/bloat_brimstone_sweep/` 的任何文件；新 mod 独立 CFG/回调/日志
+- 部署/发布流程同 §五/§六；发布仍需用户明确说"发布"
+- 血量、攻击节奏全部先做成 CFG 常量，M1 校准期只调数值不改结构
+
+## 十、M1 骨架实测记录 + v0.1.0-m1.1 / m1.2 手感修复（2026-10-30 ~ 10-31）
+
+> 状态：`mods/bloat_apocalypse/` **已存在并已部署**（main.lua 1,000 行 / 51,807B / LF；
+> metadata.xml 1,227B / CRLF，描述已改 v0.1.0-m1.2）。
+> 部署目录 `E:\steam\steamapps\common\The Binding of Isaac Rebirth\mods\bloat_apocalypse\`，
+> 两文件与仓库 md5 一致（main.lua `f0fa51ce898f4d213f6a7756da9a85c0`，
+> metadata.xml `f2903210d26eba1e30cd43d5eb855f5e`）。
+> ⚠ 10.1~10.6 是 **v0.1.0-m1.1** 那一轮的现场记录（含当时的行号/md5），
+> **m1.2 的全部改动见 10.7**；10.5 的“下一步”已被 10.7 取代。
+> ✅ **v0.1.0-m1.2 已于 2026-10-31 08:46 实测通过**（五条判据全绿，见 10.7 末段）；10.8 记本轮环境侧的事。
+> `bloat_brimstone_sweep` 仍在 disable.it 状态（用户主动关的）→ 场上只有一个 68.1 驱动，
+> `bloat_eye_maw_ring`（68.11）照常启用。**红线未越：两个已发布 mod 一个字节都没改。**
+
+### 10.1 骨架验收（首轮 68.1.1 实测，2026-10-29 23:49 那轮日志）
+§三·补八 判据表**全绿**：`unsuppressed laser`=0、`window end`=3 次、`damage on`=8 条、
+无 `[bloatapo] Error`；68.1.1 走 overlay 分支正确（`tinted=true overlay=true`）、
+预警线脱钩正确（`detached=true parent=nil spawner=nil`）。
+4 条 `Error in "PostUpdate"` 全是第三方（`! coming down stomps_2878352867/main.lua:3442` ZoneLink nil），与本 mod 无关。
+→ **骨架的地基是好的**，问题只出在两个手感数值/一条漏写的逐帧逻辑。
+
+### 10.2 用户反馈的两个缺陷（m00256）与根因
+**①「刚开始的预警线也有伤害」**
+`预警线的 CollisionDamage=0 原来只在 `startCharge` 生成那一帧写一次（main.lua 旧 L367）。
+`MC_POST_LASER_UPDATE` 的 ① 分支明确用 `not d.isAim` 排除预警线、② 分支只处理 `isSweep`
+→ 从第 2 帧起引擎逐帧恢复默认伤害。**父 mod `bloat_brimstone_sweep` 有完全相同的写法**
+（373 行设 0，655/665 只管 isSweep），属红线，**本次不动，留给后续单独议**。
+
+**②「这个激光躲不掉」**（三条叠加，缺一都还能躲）
+- (a) 旧 `sweepSpecs` 在 arc=180 时，两条束共用的是**正对玩家的 180° 半平面**
+  （`[axis-90, axis+90]`），不是"铺满 360°、零安全角"——**这个说法我之前写错过，已在代码注释里更正**。
+  危险区恰好是半个平面，唯一活路在 boss 背后，必须横穿一条束才过不去。
+- (b) `MaxDistance=0`（日志实测 `maxdist=0.0`）→ 束横贯整间房，绕不过束尾。
+- (c) 180°/60 帧 = **3°/帧**；束碰撞半宽 Radius=80（全宽≈160px），在 240px 距离上切向
+  ≈12.6px/帧 > 玩家 ≈6px/帧 → 玩家跑不赢束。
+（boss 定身是生效的：`frozenPos` + `Velocity=0`，所以漂移不是原因。）
+
+### 10.3 v0.1.0-m1.1 改了什么（只动数值 + 一条逐帧逻辑，结构未动，守 §九 红线）
+| 项 | 旧 | 新 | 作用 |
+|---|---|---|---|
+| `sweepArcDegrees` | 180 | **110** | 危险扇形只剩 110°，全程恒定 250° 不被扫 |
+| `sweepAimOffset` | — | **15（新键）** | 扇形整体侧偏，交汇点落在 axis+15°，不再正对玩家 |
+| `sweepFireFrames` | 60 | **85** | 角速度 3°/帧 → 1.29°/帧（切向 5.4px/帧 < 玩家 6px/帧，能跑赢） |
+| `sweepBeamMaxDistance` | — | **480（新键）** | 束尾之内才是危险区，可绕后 |
+| `aimHoldFrames` | — | **210（新键）** | 防"僵尸红线"的兜底上限 |
+| `holdAimLaser()` | — | **新函数** | 逐帧钉 `CollisionDamage=0` + `MaxDistance` + `clampAngle` 后的角度 |
+| `clampAngle()` | — | **新函数** | `AngleDegrees` setter **不会**自己归一（`ShootAngle` 会），逐帧重设必须先夹到 (-180,180] |
+| POST_LASER_UPDATE ③ | — | **新分支** | `if d.isAim then` 第二道保险，不依赖 NPC_UPDATE 与激光更新的先后顺序 |
+
+CFG 现 **31 键**（28→31，L63-L129）；`check_lua.py` 全部 OK、luaparser AST 无 stderr（语法过）。
+`tools/check_lua.py:23` 的 REQUIRED 列表含 bloat_apocalypse 那条**仍在**（本次唯一新增文件）。
+
+### 10.4 ⚠ 本轮踩到的 Lua 坑（值得记住）
+把 `holdAimLaser` 写在 `startCharge` **之后** → `local function` 在其定义前不可见，
+调用点会解析成 **nil 全局**，运行时直接报错，而 `luaparser` **只查语法、查不出这个**
+（AST 里它就是一次普通函数调用）。已把整段移到 `clampAngle` 之后、`startCharge` 之前
+（现 main.lua **L246** 定义 / **L467** 与 **L660** 两处调用；③ 分支在 **L786**）。
+→ 以后新增被上文调用的 `local function`，必须**先用 grep 核对定义行号 < 调用行号**，
+不能只靠 luaparser 绿灯。
+
+### 10.5 下一步（**待用户实测**）
+1. 游戏需**重新启动**才会加载新代码（当前无 Isaac 进程，log.txt 停留在 2026-10-29 15:49Z，
+   基线已存 `artifacts/logs/log_20261030-135036.txt`）。
+2. 控制台 `spawn 68.1` 与 `spawn 68.1.1` 各跑一轮，验收判据：
+   - `loaded (v0.1.0-m1.1: ... arc=110 offset=15 ... beam=480` —— 确认新代码进了；
+   - `aim spawn ... dmg=0.0 maxdist=480.0` 之后**逐帧不再有预警线伤害**（用户体感：碰红线不掉血）；
+   - `fired ... arc=110 #1 start=... dir=1 #2 start=... dir=-1`；
+   - 体感「能躲」：站扇形内应能在 ~1 秒内走出去，而不是往哪都是墙。
+3. 若还嫌难躲，按顺序只调数值：`sweepArcDegrees` 110→90 → `sweepFireFrames` 85→100 →
+   `sweepBeamMaxDistance` 480→380。**别动结构**。
+4. 若预警线仍掉血，说明 ③ 分支也晚于引擎判定 → 改为在 `MC_PRE_LASER_UPDATE` 或在
+   `holdAimLaser` 里同时 `laser.Velocity = Vector(0,0)` 前先取角度，需要实测日志才能定。
+5. ⚠ **本轮唯一有不确定性的改动 = 给预警线钉 `MaxDistance=480`**。
+   `MaxDistance` 在激光族里"究竟是射头的行进上限、还是光束可见长度"这一条，本仓库没有定论
+   （§四 L198 只记过"没设 MaxDistance → 细红线横贯全房"这个现象）。
+   实测如果出现"预警线变成一小截 Stub / 蓄力期看不到对准指示" →
+   **不要改结构**，把预警线和开火束的长度拆成两个键（例如 `aimMaxDistance`，预警线用 0=不限长），
+   `sweepBeamMaxDistance=480` 只留给 `fireSweep`。这是纯粹的一行 CFG 拆分。
+6. `metadata.xml` 的 `<version>` 仍写 `0.1.0`（Steam 只显示这个数）；代码内版本串是
+   `v0.1.0-m1.1`，以 `loaded (v0.1.0-m1.1: ...)` 日志为准。真要发版再一起对齐。
+
+### 10.6 仍未做的旧账（m1.2 实测后逐条复核）
+- **普通 68.1.0 回归**（m00014，用户置后）：v1.3.3 两轮窗口都只验到 68.1.1；§四 L289-302。
+  M1 到 **m1.2 实测之后仍然只覆盖 68.1.1**（那轮 3 个窗口全 `sub=1 tinted=true overlay=true`），
+  68.1.0 分支（`resetBossColor` 的存档/恢复路径）两轮都没验到 → 下一轮 `spawn 68.1` 顺手一起补。
+- **④ 月蛭砍不砍**：等用户拍板（§八 建议砍）。
+- git 工作树仍脏：`M HANDOFF.md`、`M PLAN_bloat_final_boss.md`、`M tools/check_lua.py`、
+  `?? mods/bloat_apocalypse/`（HEAD=bfd2da0，未提交）。
+
+### 10.7 v0.1.0-m1.2：预警线伤害彻底修掉 + 双束改同向接力（2026-10-31 00:41 落盘）
+
+用户反馈（m00869）：蓄力期被红线扫到掉血；开火期绕不到束尾，「两条激光从红线两边收束到中间，
+而红线一直跟着玩家，不可能躲开」。用户批准 A–E 五项（m00924「按这个」）。
+
+**根因①（预警线有伤害）= 时序，不是漏写**
+引擎在 `Laser:Update` 内部结算碰撞伤害，`MC_POST_LASER_UPDATE` 在其**之后**触发 →
+每帧写的 0 只能等下一帧生效，**生成当帧必漏**。旧的三处钉法（spawn 时写一次、`holdAimLaser` 每帧、
+`MC_POST_LASER_UPDATE` 的 ③ 分支）都逃不出这个时序。唯一在结算点同步拦截的钩子是 `MC_ENTITY_TAKE_DMG`。
+
+**根因②（开火躲不掉）= 几何**
+旧 `sweepSpecs` 里 #1 顺时针、#2 逆时针，两条束**相向**，必在 axis+offset（正对玩家处）交汇 →
+往哪边跑都是迎着一条束；再叠加 axis 每帧 `targetAngle()` 重算，红线永远正对玩家、**零预判**。
+
+**改法 A–E（全部落在 `mods/bloat_apocalypse/main.lua`；结构层改动，仅此一次破例）**
+| 项 | 内容 | 位置 |
+|---|---|---|
+| A | 新增 `MC_ENTITY_TAKE_DMG`：`isAimLaserSource()` 三重判定（`Type==ENTITY_LASER` + `ToLaser()` + `ld.isAim==true`，全程 pcall），命中玩家则 `return false` 取消伤害。开火束 `isSweep` 不受影响；回调缺失时 log WARN | L879-897 |
+| B | `startCharge` 锁定 axis：`d.aimAxis=a0`、`d.aimSpecs=sweepSpecs(a0)`；`MC_NPC_UPDATE` charge 分支不再重算，只按 `ad.aimAngleDeg` 钉；`fireSweep` 沿用 `d.aimAxis`（缺失才回退 + log WARN） | L470-475 / L708-717 / L539 |
+| C | `sweepSpecs` 改**同向接力**：`gap=sweepBeamGapDeg`、`per=max(1, arc-gap*(n-1))`、`first=axis+offset-arc/2`、第 i 条 `start=first+gap*(i-1)`、`dir` 恒 `+1` | L213-234 |
+| D | 预警线改 N 条，各画在**自己那条束的真实起点角度**（`ad.aimAngleDeg`/`ad.aimIdx`），长度取 `sweepBeamMaxDistance` | L471-524 / L902-934 |
+| E | CFG 新增 `sweepBeamGapDeg = 45`；CFG 31 → **32 键** | L66 起 |
+
+**几何复算（n=2, arc=110, gap=45, offset=15）**：#1 起点 axis-40 扫 65° 收于 axis+25；
+#2 起点 axis+5 扫 65° 收于 axis+70；并集恒为 `[axis-40, axis+70]` = 110°，扇形外 **250° 全程安全**；
+束速 65/85 ≈ **0.76°/帧**，240px 处切向 ≈3.2px/帧 < 玩家 ≈6px/帧（跑得赢）。
+
+**静态闸门**：`luaparser` AST 无 stderr（`artifacts/ast_apo_m12.json`）；`python tools/check_lua.py` →
+**CHECK-LUA=OK**（apo 176 开/176 闭、7 回调全 OK；sweep 126/126、ring 27/27 **未动**）；
+CFG 键审计（先剥注释）defined 32 / used 32，双向零缺口。
+
+**部署**：main.lua md5 `f0fa51ce898f4d213f6a7756da9a85c0`（51,807B）、metadata.xml md5
+`f2903210d26eba1e30cd43d5eb855f5e`（1,227B），src==dst，目录无 `disable.it`；
+metadata 描述同步改 m1.2（镜面对扫→同向接力、逐帧跟人→锁定轴）。回滚锚点 = m1.1 的
+`0155687561b7db7d9c18fe334527c952`（43,900B）。
+
+顺手清掉三处过时注释（**只改注释不动逻辑**）：L92「双对扫窗口」→「接力扫窗口（双束同向）」、
+L93 `sweepLaserCount` 注释、L819 ② 分支注释。
+
+**实测判据 → 已实测通过**（2026-10-31 08:46 那轮，快照 `artifacts/logs/log_20261031-085937.txt` 60,216B / `.bloat.txt` 10,052B）
+1. ✅ `loaded (v0.1.0-m1.2: ... gap=45 ...)` —— 进的是新代码；`aim damage block via MC_ENTITY_TAKE_DMG` 注册行在位。
+2. ✅ 3 个窗口 × 2 条 `aim spawn` = 6 条，全部 `maxdist=480.0 timeout=55 dmg=0.0 detached=true parent=nil spawner=nil`（改法 D 生效）。
+3. ✅ `fired` 3 条全部 `dir=1`，零 `-1`（改法 C 生效）；`charge start` 的 axis 与 `fired` 的 axis 三条全一致（163.4 / -160.8 / -43.3）→ 改法 B 锁定生效。
+4. ✅ 改法 A 有硬证据：`blocked aim-laser damage f=374 amount=1.0 flags=8`（该日志 30 帧节流，只 1 条≠只挡一次）。用户口述同确认。
+5. ✅ 用户体感（m01073）：「现在差不多能跑开了，且蓄力期站红线里好像不掉血」。
+   其余计数器：WARN 0、ERROR 0、unsuppressed 0、foreign 0；`damage on` 6 条（每窗口 idx=1/2，age=10 符合 grace）；
+   窗口时序正常（gate pass f=336 → charge → fired f=381（45 帧）→ window end f=466（85 帧））。
+
+**10.5 第 5 条的疑虑已被实测消解**：给预警线钉 `MaxDistance=480` 没有让红线变成一小截 Stub，预警线仍完整可见；
+暂不需要拆 `aimMaxDistance`。若日后出现"看不到对准指示"，再按 10.5 那行拆键。
+
+日志里 15 条 `Error in "PostUpdate"` 全部来自第三方（`! coming down stomps` 的 ZoneLink nil、`implikeprobe` 的 scanReport nil），
+与本 mod 无关 —— 别误判成自己的问题。
+
+若仍嫌难躲，**只调数值别动结构**，按顺序：`sweepBeamGapDeg` 45→30 → `sweepArcDegrees` 110→90 →
+`sweepBeamMaxDistance` 480→380。
+
+### 10.8 本轮环境侧的事（2026-10-31，与 mod 代码无关但会影响下一轮排障）
+
+- **⚠ 回滚锚点已失效**：m1.1 的 main.lua（`0155687561b7db7d9c18fe334527c952`，43,900B）在游戏目录被 m1.2 覆盖，
+  而 `mods/bloat_apocalypse/` **至今 untracked** → 仓库里没有它。**现在唯一的 m1.2 存世副本 = 工作树那份**，
+  提交前任何误删都不可恢复。这是 §0.2 把"提交 git"排在第一位的原因。
+
+- **日志快照**：`log_20261031-085937.txt`（60,216B）= 实测通过那轮；`log_20261031-092918.txt`（51,373B / `.bloat.txt` 只有 6 行）
+  是之后一次**空跑**（mod 加载了，没 spawn boss 就退出）。别把后者当成"没生效"的证据。
+- **CC Safety Net 对 `run_code` 目前是无效的**（已尽力，留此备案免重复劳动）：
+  已执行 `npx -y cc-safety-net rule tool add run_code`（`rule tool list` = ops_bash + run_code，`rule verify` 全绿），
+  但**声明后 run_code 依然不进审计日志** —— `~/.cc-safety-net/logs/D--dsh-workspace-bloat-eye-mod/2026-10/*.jsonl`
+  里 `toolName` 全是 `ops_bash`，零条 `run_code`。根因：DSH 适配器
+  `~/.dsh/profiles/desktop/node_modules/cc-safety-net/dist/chunks/index-q82n8yca.js` 的 extract 只认
+  `bash`→posix / `pwsh`→powershell 两个名字（`ze=new Map([["bash","posix"],["pwsh","powershell"]])`），
+  其余工具的 command 一律传 `null`；hook.js 全文没有 `commandField` / `"code"` / `--command-arg` 字样，
+  无法把 run_code 的 `code` 参数映射成命令。`run_code` 也不是插件提供的工具，而是 DSH 内建 PTC
+  （实现 `E:\dsh\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh-ptc-runtime-node\lib\process.js`，`runProgram`@1031）。
+  **实际覆盖面**：run_code 内部 `await tools.ops_bash(...)` 的嵌套调用**会**被审计（走 ops_bash 自己的 hook），
+  只有 run_code 顶层 `code` 里内联的 `child_process` 命令分析不到。→ 要真正覆盖需向 cc-safety-net 上游提需求。
+- **run_code 里调 npx 的姿势**（PATH 里没有 nodejs，直调会 ENOENT / 直调 .cmd 会 EINVAL）：
+  `execFileSync("cmd.exe", ["/c", "E:\\nodejs\\npx.cmd", ...args], {encoding:"utf8"})`。
+- `tools/check_lua.py` 的 mtime 是 10-31 00:41 —— 那是 **bloat_apocalypse 条目**那次改动，
+  与 v1.3.3 时写的 §三·补七 第 4 条描述（"mtime 应不变"）已经过时，别再按那句话校验。
