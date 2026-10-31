@@ -1,21 +1,21 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：apo 回退至 m1.6 干净态；**m1.7 重放方案就绪——新对话按 §〇 执行**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：**m1.7 已重放落盘 + 部署（c01691d），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.7/10.8）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.13）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.6 干净态（可玩，已实测）**；m1.7（双拦截 TAKE_DMG +
-无敌小眼 + variant 0）已设计、脚本就绪但因多写入者冲突未落盘——**新对话重放即可**。
-**bloat_apocalypse/main.lua 归新对话独家负责**（多写入者事故见 §10.13）。
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.7（已重放落盘 + 部署 + 双闸门过，c01691d）**；
+**待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
+**bloat_apocalypse/main.lua 归本对话独家负责**。
 
 ### 0.1 部署态（本会话核实）
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.6 干净态**（配平 228/228、luaparser 过、可玩）；m1.7 未落盘 |
+| `mods/bloat_apocalypse` | ENABLED | **m1.7 已部署**（配平 235/235、双闸门过、md5 `3dadcd34`）；**待实测**；m1.6 可回退基线 = `c62f3e17` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -25,13 +25,17 @@
 其恢复行为合理）。结果：工作树 = m1.6 干净态；本会话的 m1.7 改动丢失（未提交），**脚本可重放**。
 **教训：两个会话不能同时写同一个文件——归属必须先声明**（详见 §10.13）。
 
-### 0.3 新对话该做的事（按优先级）
+### 0.3 当前待办（按优先级）
 
-1. **重放 m1.7**：`git checkout HEAD -- mods/bloat_apocalypse/main.lua`（恢复干净基线）→
-   `python tools/patch_m17b.py`（含自校验）→ **补孤儿清除**（TAKE_DMG 重写块后删除旧回调残留 7 行，
-   见 §10.13 的失败教训）→ `check_lua` + `luaparser` 双闸门 → 部署（关沙箱 + md5 核对）→ 提交推送。
-2. **实测 m1.7**：68.1/68.1.1 各一轮——预警线贴线不掉血（TAKE_DMG 拦截）、骚扰眼无敌且存活吐弹、
-   三攻击轮换（幻影矢 = variant 0 + Scale 1.5 + 出生点外移 45px）。
+1. ~~重放 m1.7~~ **✅ 已完成（c01691d，2026-10-31 深夜）**：checkout 基线（md5 `c62f3e17`，与 §10.13
+   事故前记录一致）→ `patch_m17b.py`（自校验阈值 90B→240B 修复后跑通）→ **孤儿清除**（重写块
+   `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
+   已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
+   src==dst）→ 提交推送。
+2. **实测 m1.7**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血（TAKE_DMG 拦截，日志
+   `blocked aim-laser damage`）、骚扰眼无敌且存活吐弹（census 应见存活 450 帧；boss 误伤被拦时
+   记 `blocked harass-eye dmg to boss`）、三攻击轮换（幻影矢 = variant 0 + Scale 1.5 + 出生点外移
+   45px，`volley fired` 后弹应肉眼可见）。
 3. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
 ### 0.4 等用户拍板（两条）
@@ -42,12 +46,13 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 228/228 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 235/235 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 cd5c23b（重放提交后会变）
+git rev-parse --short HEAD           # 期望 c01691d 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 应与仓库一致。语法闸门：luaparser.exe（stderr 空 = OK）。
+部署核对：游戏目录 apo main.lua md5 = `3dadcd34`（1,358 行 LF）应与仓库一致。语法闸门：python 包
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m17b.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1008,6 +1013,35 @@ Blastocyst 存活 225+ 帧（harasser 机制本身没问题，实体选错而已
 （渲染/物理/碰撞排除保证正常——Isaac.Spawn 裸生成弹矢秒死疑与此相关）；弹矢 Variant=2
 （suppress 豁免 + census 识别），伤害/标记生成后 FindInRadius 补设（ProjectileParams 无 Damage 字段）。
 **部署**：md5 src==dst（1,332 行）；git 5ba4206。**Lua 需重启游戏生效。**
+
+### 10.13 ⚠ 多写入者事故 + m1.7 重放（2026-10-31 深夜，已处置并重放完成）
+
+> 本节正文曾在 §〇 快照重写（818d9a8）时丢失、只留引用；现按事故留档脚本
+> `tools/fix_handoff_final.py` 里的原始文本恢复并补上重放结果。
+
+**事故**：某会话实现 m1.7（双拦截 TAKE_DMG + 无敌小眼 + variant 0）期间，另一会话将 apo main.lua
+回退至 m1.6 干净态——它看到的 m1.7 中间态确实坏了（TAKE_DMG 重写块 `return nil` 后残留旧回调体；
+Lua 的 `return` 必须是块内最后一条语句，实测 luaparser 对照验证：无孤儿 OK / 有孤儿 FAIL），
+其恢复行为合理。双方无恶意，但两个写入者没有协调机制。m1.7 改动丢失（未提交），脚本可重放。
+**教训：多会话并存时同一文件只归一个会话写，归属必须先声明。**
+
+**m1.7 设计（照原方案重放）**：①TAKE_DMG 双拦截——①玩家 + `isAimLaserSource` → return false
+（预警线首帧伤害的真正修复点）；②boss + 来源链 2 跳内带 `apoHarassBorn` → return false（阵营隔离，
+骚扰眼弹幕不伤 boss）。②小眼 spawn 后 `AddEntityFlags(FLAG_INVULNERABLE)` + 出生点外移 ±120px
+（boss 硫磺火与玩家 tear 都伤不到；限时回收 450 帧照旧，Remove 对无敌实体有效）。
+③幻影矢 variant 2→0（2 疑有内建行为致秒死）+ Scale 1.2→1.5 + 出生点外移 45px（保留）。
+④小眼生成仅限空闲（窗口内生成会被 NPC_INIT 压制秒杀——SpawnerEntity=boss+窗口=误判原版攻击）。
+
+**重放记录（c01691d）**：基线 md5 `c62f3e17`（与事故前记录一致）→ `patch_m17b.py` 跑通——
+⚠ 该脚本是回滚会话补写的、从未试跑：自校验阈值 90B 连脚本自身 docstring（118B）与存量
+main.lua（255 行超 90B、最长 226B）都拦死，已修为 240B（新引入行不得超过存量最长）→
+孤儿清除：重写块 `return nil` 后残留旧体 `return false` 1 行已删（"残留 7 行"是事故当时口径，
+重放版补丁的替换区间已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235 + 7 回调；sweep 126/126、
+ring 27/27 未动）+ luaparser SYNTAX OK（`artifacts/ast_apo_m17b.*`）→ 部署 md5 `3dadcd34`
+（1,358 行 LF）src==dst、目录无 disable.it。
+
+**待实测**：见 §0.3 第 2 条。
+
 （2026-10-31，与 mod 代码无关但会影响下一轮排障）
 
 - **⚠ 回滚锚点已失效**：m1.1 的 main.lua（`0155687561b7db7d9c18fe334527c952`，43,900B）在游戏目录被 m1.2 覆盖，
