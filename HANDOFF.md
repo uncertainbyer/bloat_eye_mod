@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：**m1.7 已重放落盘 + 部署（c01691d），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：**m1.8 已部署（d6041d3：修尸体卡蓄力动画 + 幻影矢直瞄），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.13）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.14）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.7（已重放落盘 + 部署 + 双闸门过，c01691d）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.8（m1.7 重放 c01691d + 死亡释放修复/幻影矢直瞄 d6041d3）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.7 已部署**（配平 235/235、双闸门过、md5 `3dadcd34`）；**待实测**；m1.6 可回退基线 = `c62f3e17` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.8 已部署**（配平 239/239、双闸门过、md5 `882afe0e`）；**待实测**；回退链 m1.7=`3dadcd34` / m1.6=`c62f3e17` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,11 +32,13 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.7**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血（TAKE_DMG 拦截，日志
-   `blocked aim-laser damage`）、骚扰眼无敌且存活吐弹（census 应见存活 450 帧；boss 误伤被拦时
-   记 `blocked harass-eye dmg to boss`）、三攻击轮换（幻影矢 = variant 0 + Scale 1.5 + 出生点外移
-   45px，`volley fired` 后弹应肉眼可见）。
-3. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
+2. **实测 m1.8**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血（`blocked aim-laser damage`）、
+   骚扰眼无敌且存活吐弹（census 存活 450 帧 + `blocked harass-eye dmg to boss`）、三攻击轮换、
+   **蓄力/开火/站桩任意窗口内杀死 boss → 尸体正常播 Death 动画**（日志 `window released ... why=boss dead`，
+   不再卡蓄力帧）、幻影矢直瞄当前位置（`volley start ... lead=0`，保持移动即可躲）。
+3. **幻影矢后续方向待用户拍板**（m1.8 按最佳判断取了"取消预判"最小改法）：扇形加密（每轮 2→3 发、
+   夹角 14°）、左右封位弹、迟滞追踪弹（需 POST_UPDATE 轮询转向——本构建 POST_PROJECTILE_UPDATE 不触发）。
+4. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
 ### 0.4 等用户拍板（两条）
 
@@ -46,13 +48,13 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 235/235 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 239/239 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 c01691d 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 d6041d3 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `3dadcd34`（1,358 行 LF）应与仓库一致。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m17b.*`；不是 exe）。
+部署核对：游戏目录 apo main.lua md5 = `882afe0e`（1,390 行 LF）应与仓库一致。语法闸门：python 包
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m18.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1041,6 +1043,23 @@ ring 27/27 未动）+ luaparser SYNTAX OK（`artifacts/ast_apo_m17b.*`）→ 部
 （1,358 行 LF）src==dst、目录无 disable.it。
 
 **待实测**：见 §0.3 第 2 条。
+
+### 10.14 m1.8：窗口死亡释放（修尸体卡蓄力动画）+ 幻影矢直瞄（2026-10-31 深夜，待实测）
+
+**用户报 bug**：boss 蓄力期间被杀死后一直显示蓄力动画。
+**根因**：`sweepEnforce`（POST_UPDATE 每帧）无条件 `spr:Play(sweepAnim, true)` + 钉位置——boss 死亡时
+Death 动画每帧被覆盖；且状态机没有死亡出口，`sweepState` 永远不清。扫掠激光（②）与环爆圈（②′）
+早有 `owner:IsDead()` 兜底清理，唯独 boss 本体漏了。开火期/站桩期死亡同理。
+**修法**：新增 `clearWindowState(npc, why)` 总清（状态数据 + 预警线引用 + 冻结点 + 恢复颜色；
+预警线**不** Remove，按 Timeout 自然过期——释放后引擎恢复其默认伤害，由 m1.7 的 TAKE_DMG
+拦截在结算点兜底）；`sweepEnforce` 顶部与 NPC_UPDATE boss 分支顶部 `IsDead()` 即释放
+（后者同时防"尸体继续推进开火/放弹"和"空闲计时给尸体再开窗"）；POST_RENDER overlay
+两个分支加 `not boss:IsDead()`（尸体不再被 tier 色/蓄力红重画身体层）。
+**幻影矢**：`volleyLeadFrames 10→0` 直瞄当前位置（用户问"能不能再改改攻击方式"但未选方向，
+按最佳判断取最小改法；扇形加密/左右封位/迟滞追踪三方向待拍板，见 §0.3 第 3 条）。
+**判据**：窗口内杀死 boss → 日志 `window released f=.. why=boss dead` 且尸体正常播 Death 动画；
+`volley start ... lead=0`；其余照 §0.3 第 2 条。
+**部署**：md5 `882afe0e`（1,390 行 LF）src==dst；git d6041d3。**Lua 需重启游戏生效。**
 
 （2026-10-31，与 mod 代码无关但会影响下一轮排障）
 
