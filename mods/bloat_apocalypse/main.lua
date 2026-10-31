@@ -123,6 +123,18 @@ local CFG = {
     sweepBeamMaxDistance  = 480,
     -- 预警线逐帧钉住的时长上限（帧）。防御性冗余：正常窗口 45 帧内 aim 一定被移除，
     -- 这个值只在"窗口异常未收尾"时兜底，避免红线永久留在场上。
+    -- ---- 向心环爆（v0.1.0-m1.3 新攻击，与接力扫轮换出场）----
+    -- Maw 黑圈（subtype 3）以 boss 为圆心向心收缩：玩家必须跑出圈外。
+    -- 边缘收缩速度 260/90 ≈ 2.9px/帧 < 玩家 ≈6px/帧（跑得赢，但贴脸就吃）。
+    -- N 圈按 spacing 逐个出现：前圈的收缩期与后圈的出现期重叠 = 一波三圈。
+    burstEnabled         = true,   -- false = 永远用接力扫（回归 m1.2 行为）
+    burstRingCount       = 3,      -- 每次环爆的圈数
+    burstRingSpacing     = 20,     -- 相邻两圈出现间隔（帧）
+    burstRingLifeFrames  = 90,     -- 单圈寿命（90帧=3秒：半径 260 → 0 线性收缩）
+    burstRingStartRadius = 260,    -- 圈起始半径（像素）
+    burstRingGraceFrames = 10,     -- 生成后前 10 帧≈0.33秒无伤害（与扫掠同款规则）
+    burstRingDamage      = 2,      -- 碰撞伤害（2 = 一整颗红心）
+
     aimHoldFrames         = 210,
     -- ---- 强制动画时间轴（anm2 实测：AttackAlt01 = 双臂外张+大张嘴的喷吐循环）----
     sweepAnim             = "AttackAlt01",
@@ -348,7 +360,7 @@ local function purgeBossLasers(reason)
         local l = ent:ToLaser()
         if l then
             local ld = l:GetData()
-            if not ld.isSweep and not ld.isAim and not ld.isEyeRing and bossInWindow(l) then
+            if not ld.isSweep and not ld.isAim and not ld.isEyeRing and not ld.isBurstRing and bossInWindow(l) then
                 killBossLaser(l, reason)
                 n = n + 1
             end
@@ -588,6 +600,56 @@ local function fireSweep(boss)
         frame(), axis, spawned, #specs, CFG.sweepArcDegrees, specDesc(specs))
 end
 
+-- ============ 向心环爆（v0.1.0-m1.3） ============
+-- Maw 黑圈（subtype 3）以 boss 为圆心向心收缩，N 圈按 spacing 逐个出现。
+-- ⚠ 与眼睛 mod 同款经验：subtype 3 绑 NPC parent 后引擎不自动收缩 → 半径/伤害逐帧自驱动。
+-- 绿色变体（68.1.1）的圈会被引擎染绿——绿 boss 喷绿圈，与原版绿 champion 表现一致，故意保留。
+
+local function spawnBurstRing(boss, idx)
+    local ring = Isaac.Spawn(
+        EntityType.ENTITY_LASER, LaserVariant.THICK_RED,
+        LaserSubType.LASER_SUBTYPE_RING, boss.Position, Vector.Zero, boss):ToLaser()
+    if not ring then
+        log("WARN: burst ring spawn failed f=%d", frame())
+        return
+    end
+    ring.Parent = boss
+    ring.CollisionDamage = 0  -- 生成帧无伤害；POST_LASER_UPDATE 按 age 放开
+    ring.Timeout = CFG.burstRingLifeFrames
+    local ld = ring:GetData()
+    ld.isBurstRing = true
+    ld.owner = boss
+    ld.burstIdx = idx
+    ld.age = 0
+    log("burst ring spawn f=%d idx=%d radius=%d timeout=%d",
+        frame(), idx, CFG.burstRingStartRadius, ring.Timeout)
+end
+
+local function startBurst(boss)
+    local d = boss:GetData()
+    d.sweepState = "burst"
+    d.burstTotal = CFG.burstRingLifeFrames + (CFG.burstRingCount - 1) * CFG.burstRingSpacing
+    d.burstT = d.burstTotal
+    d.burstSpawned = 0
+    d.frozenPos = Vector(boss.Position.X, boss.Position.Y)  -- 钉死起点（拷贝向量）
+    -- 清掉残留的上一轮环/扫掠激光 + 窗口开始瞬间就已存在的 boss 光束（同 startCharge）
+    local cleared = 0
+    for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_LASER)) do
+        local l = ent:ToLaser()
+        if l then
+            local ld = l:GetData()
+            if ld.isSweep or ld.isAim or ld.isBurstRing then
+                l:Remove()
+            elseif bossOwner(l) then
+                killBossLaser(l, "window-start")
+                cleared = cleared + 1
+            end
+        end
+    end
+    log("burst start f=%d rings=%d life=%d spacing=%d clearedLasers=%d",
+        frame(), CFG.burstRingCount, CFG.burstRingLifeFrames, CFG.burstRingSpacing, cleared)
+end
+
 -- ============ 窗口：每帧执行 ============
 
 -- 钉死位置 + 自管时间轴播放张嘴动画 + 蓄力脉冲
@@ -720,6 +782,24 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.sweepT = CFG.sweepFireFrames
                 fireSweep(npc)
             end
+        elseif d.sweepState == "burst" then
+            d.burstT = d.burstT - 1
+            local elapsed = (d.burstTotal or 0) - d.burstT
+            local shouldHave = math.min(CFG.burstRingCount,
+                math.floor(elapsed / CFG.burstRingSpacing) + 1)
+            while (d.burstSpawned or 0) < shouldHave do
+                d.burstSpawned = (d.burstSpawned or 0) + 1
+                spawnBurstRing(npc, d.burstSpawned)
+            end
+            if d.burstT <= 0 then
+                log("window end f=%d anim=%s state=%s rings=%d", frame(),
+                    tostring(npc:GetSprite():GetAnimation()), tostring(npc.State),
+                    tostring(d.burstSpawned or 0))
+                d.sweepState = nil
+                d.burstT = nil
+                d.burstSpawned = nil
+                resetBossColor(npc)
+            end
         elseif d.sweepT <= 0 then
             d.sweepState = nil
             d.aimAxis = nil
@@ -741,7 +821,13 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.gateLogAt = nil
                 log("gate pass f=%d anim=%s state=%s vel=%.2f",
                     frame(), tostring(anim), tostring(state), npc.Velocity:Length())
-                startCharge(npc)
+                if (d.nextAttack or "sweep") == "burst" and CFG.burstEnabled then
+                    startBurst(npc)
+                    d.nextAttack = "sweep"
+                else
+                    startCharge(npc)
+                    d.nextAttack = CFG.burstEnabled and "burst" or "sweep"
+                end
             else
                 -- 顺延一帧重试（不是重置整个间隔，否则会一直等不到窗口）
                 d.idleT = 1
@@ -784,7 +870,7 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
 
     -- ⓪ 诊断：每条"非本 mod"的激光只记一次真实参数（抓原版参数时把 CFG.logForeignLasers 打开）
     if CFG.logForeignLasers and not d.foreignLog
-       and not d.isSweep and not d.isAim then
+       and not d.isSweep and not d.isAim and not d.isBurstRing then
         d.foreignLog = true
         log("laser v=%d st=%d radius=%.2f maxdist=%s len=%.1f timeout=%s dmg=%.1f parent=%s spawner=%s",
             laser.Variant, laser.SubType, laser.Radius or -1,
@@ -795,13 +881,13 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
 
     -- ① 窗口内压制：boss 的任何激光（含窗口前生成的）一律清掉
     --    原版 AI 只要"看到"玩家就开火，定身拦不住；漏一帧就会看到一束短命硫磺火
-    if not d.isSweep and not d.isAim then
+    if not d.isSweep and not d.isAim and not d.isBurstRing then
         if bossInWindow(laser) then
             killBossLaser(laser, "laser-update")
             return
         end
         -- 兜底诊断：窗口开着却有"有伤害的激光"没被压制 → 说明归属判定还有漏洞
-        if CFG.logSuppressedLasers and not d.missLog and not d.isEyeRing
+        if CFG.logSuppressedLasers and not d.missLog and not d.isEyeRing and not d.isBurstRing
            and (laser.CollisionDamage or 0) > 0 then
             for _, e in ipairs(Isaac.FindByType(BOSS_TYPE, BODY_VARIANT, -1)) do
                 local b = e:ToNPC()
@@ -837,6 +923,25 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
         if d.age == CFG.sweepGraceFrames then
             log("damage on f=%d idx=%s (age=%d angle=%.1f)",
                 frame(), tostring(d.sweepIdx), d.age, target)
+        end
+    end
+
+    -- ②′ 向心环爆：半径/伤害逐帧自驱动（subtype 3 绑 NPC parent 引擎不自动收缩）
+    --    boss 在窗口内被打死 → 无主圈立刻清掉（同 ② 的无主光束处理）
+    if d.isBurstRing then
+        local owner = d.owner
+        if not (owner and owner:Exists() and not owner:IsDead()) then
+            laser.CollisionDamage = 0
+            laser:Remove()
+            return
+        end
+        d.age = (d.age or 0) + 1
+        local t = math.min(d.age / CFG.burstRingLifeFrames, 1)
+        laser.Radius = CFG.burstRingStartRadius * (1 - t)
+        laser.CollisionDamage = (d.age > CFG.burstRingGraceFrames) and CFG.burstRingDamage or 0
+        if d.age == CFG.burstRingGraceFrames + 1 then
+            log("burst ring damage on f=%d idx=%s (age=%d radius=%.0f)",
+                frame(), tostring(d.burstIdx), d.age, laser.Radius)
         end
     end
 
@@ -989,7 +1094,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.2: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.3: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
