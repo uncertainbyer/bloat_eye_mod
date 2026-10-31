@@ -605,10 +605,14 @@ end
 -- ⚠ 与眼睛 mod 同款经验：subtype 3 绑 NPC parent 后引擎不自动收缩 → 半径/伤害逐帧自驱动。
 -- 绿色变体（68.1.1）的圈会被引擎染绿——绿 boss 喷绿圈，与原版绿 champion 表现一致，故意保留。
 
+-- ⚠ 本构建枚举缺失坑（同 SlotVariant/CARD_BLANK_RUNE）：LaserSubType 可能是 nil，
+-- 裸用枚举会让 spawnBurstRing 第一帧就抛错 → while 循环每帧中断 → 一圈都出不来。
+-- 眼睛 mod 的防呆写法：枚举存在用枚举，否则回退数值 3。
+local RING_SUBTYPE = (LaserSubType and LaserSubType.LASER_SUBTYPE_RING) or 3
 local function spawnBurstRing(boss, idx)
     local ring = Isaac.Spawn(
         EntityType.ENTITY_LASER, LaserVariant.THICK_RED,
-        LaserSubType.LASER_SUBTYPE_RING, boss.Position, Vector.Zero, boss):ToLaser()
+        RING_SUBTYPE, boss.Position, Vector.Zero, boss):ToLaser()
     if not ring then
         log("WARN: burst ring spawn failed f=%d", frame())
         return
@@ -1094,7 +1098,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.3: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.3a: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
