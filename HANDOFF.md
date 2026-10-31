@@ -5,91 +5,59 @@
 > **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.7/10.8）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
-## 〇、交接快照（2026-10-31 09:50 写，**新对话先读这一节**）
+## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` v0.1.0-m1.2（扫掠）已实测通过；**m1.5c 已部署待实测**（幻影矢追踪+小眼切飞行眼 76）。
-本节之后没有任何代码待落盘；下一轮的活是 **实测（68.1.0 回归✅已过 + 环爆首验）+ 数值微调**。
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.6 干净态（可玩，已实测）**；m1.7（双拦截 TAKE_DMG +
+无敌小眼 + variant 0）已设计、脚本就绪但因多写入者冲突未落盘——**新对话重放即可**。
+**bloat_apocalypse/main.lua 归新对话独家负责**（多写入者事故见 §10.13）。
 
-本节之后没有任何代码待落盘；下一轮的活是 **测试 + 提交 + 数值微调**，不是改结构。
+### 0.1 部署态（本会话核实）
 
-### 0.1 部署态（本轮逐条实测核过，md5 一致 = 无需重新部署）
+| mod | 游戏目录状态 | 备注 |
+| --- | --- | --- |
+| `mods/bloat_apocalypse` | ENABLED | **m1.6 干净态**（配平 228/228、luaparser 过、可玩）；m1.7 未落盘 |
+| `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
+| `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
-| mod | 游戏目录状态 | main.lua | 备注 |
-| --- | --- | --- | --- |
-| `mods/bloat_apocalypse` | **ENABLED** | `576987f2…`（1,308 行 / LF）src==dst | CFG **61 键**（+22：volley/harassment/tier/m1.5b 诊断）；metadata `<version>` 仍 `0.1.0`，loaded 串=v0.1.0-m1.5b |
+### 0.2 ⚠ 多写入者事故（2026-10-31 深夜，已处置）
 
-| `mods/bloat_brimstone_sweep` | **DISABLED**（`disable.it` mtime 2026-10-29 23:22，用户主动关的）| `1f8a387a…`（39,850B）src==dst | 场上只有 `bloat_apocalypse` 一个 68.1 驱动 —— 这是刻意的 |
-| `mods/bloat_eye_maw_ring` | ENABLED | `74b834d8…`（8,159B）src==dst | 68.11 眼睛环；**红线目录，一字节没改过** |
+本会话实现 m1.7 期间，**另一会话将 apo main.lua 回退至 m1.6**（它看到的 m1.7 中间态有语法错误，
+其恢复行为合理）。结果：工作树 = m1.6 干净态；本会话的 m1.7 改动丢失（未提交），**脚本可重放**。
+**教训：两个会话不能同时写同一个文件——归属必须先声明**（详见 §10.13）。
 
-游戏 = Repentance+ `v1.9.7.17`；`options.ini` 的 `EnableMods=1` + `EnableDebugConsole=1` 都在。
+### 0.3 新对话该做的事（按优先级）
 
-### 0.2 ~~唯一存世副本 = 未提交的 m1.2~~ **已入库（2026-10-31，用户批准后三段提交）**
+1. **重放 m1.7**：`git checkout HEAD -- mods/bloat_apocalypse/main.lua`（恢复干净基线）→
+   `python tools/patch_m17b.py`（含自校验）→ **补孤儿清除**（TAKE_DMG 重写块后删除旧回调残留 7 行，
+   见 §10.13 的失败教训）→ `check_lua` + `luaparser` 双闸门 → 部署（关沙箱 + md5 核对）→ 提交推送。
+2. **实测 m1.7**：68.1/68.1.1 各一轮——预警线贴线不掉血（TAKE_DMG 拦截）、骚扰眼无敌且存活吐弹、
+   三攻击轮换（幻影矢 = variant 0 + Scale 1.5 + 出生点外移 45px）。
+3. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
-`mods/bloat_apocalypse/` 已全部提交：HEAD=`7d66721`，工作树干净，远端 `ls-remote` 已核实一致。
-历史包袱留档：m1.1 那份代码（md5 `0155687561b7db7d9c18fe334527c952`，43,900B）在入库前就已被
-m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别再攒**。
-
-### 0.3 下一轮该做的事（按优先级）
-
-1. ~~普通 68.1.0 回归~~ **✅ 已通过**（3 窗口全流程成套，direct-spr.Color 路径正确，零泄漏零报错）。
-2. ~~接力扫 + 向心环爆~~ **✅ m1.3/m1.4 实测通过**（门槛/轮换/两变体拦截全绿；不对称修复实锤）。
-3. **m1.5 三攻击轮换 + 骚扰 + 分档——已部署，下一轮实测重点**：
-   - **轮换**：接力扫 → 环爆 → 幻影矢轮射循环（gate pass 后按 nextAttack 三路分发）；
-   - **幻影矢轮射**：volley 窗口 1 秒站桩，两轮各 2 发穿墙弹幕（预判 0.33 秒提前量）；
-   - **小眼骚扰**：每 20 秒 2 只 68.11（存活 15 秒回收）；⚠ 若直出秒死 → CFG 改原版飞行眼（76）；
-   - **血量分档**：66%/33% 换档（暗红→白热换色）+ 换档立刻加一轮环爆；
-   **m1.5 首验结论（日志实锤）**：幻影矢**已生成 12 发**（3 窗口 × 2 轮 × 2 发，spread/速度全对）
-   但**暗红染色在黑暗房间里几乎不可见** → m1.5a 改亮红；小眼**零生成**——根因=补丁漏写
-   `harassmentEyeType` 键（Isaac.Spawn(nil,...) 每波抛错 ×7）→ m1.5a 已补（md5 `957d2c99…`，
-   loaded 串=v0.1.0-m1.5a）。⚠ 骚扰眼直出秒死的风险仍在（68.11 直出即死的旧现象）——
-   复测若生成后立即消失 → CFG 改原版飞行眼（harassmentEyeType=76 / harassmentEyeVariant=0）。
-   **⚠ m1.5a 复测已发生**：小眼 10 只生成后**仍秒死**（HP 下限 40 无效=引擎层移除/自毁）、幻影矢 4 发
-   生成但不可见（亮红也看不见=**生成即死或极短命**）→ **m1.6 = 小眼切 Bloodshot Eye 60.1.0 +
-   幻影矢改 boss:FireProjectiles 原版 API**（§10.12）。
-   **⚠ m1.5a 复测已发生**：小眼 10 只生成后**仍秒死**（HP 下限 40 无效=引擎层移除/自毁）、幻影矢 4 发
-   生成但不可见（亮红也看不见=**生成即死或极短命**）→ **m1.5c = 小眼切原版飞行眼 76 + 诊断普查**（§10.11）。
-   - 判据：三攻击各成套（volley：`volley start` → 2×`volley bolt` → `window end`；`harass eye spawn`
-     每 20 秒 ×2；`tier up` + 换色可见）；骚扰眼若直出秒死（生成后立即消失）→ 改用原版飞行眼。
-4. **可选数值加压**（手感达标后）：扫掠按 §10.7 顺序；环爆 `burstRingMaxRadius` 260→300 →
-   `burstRingSpacing` 20→15 → `burstRingCount` 3→4；幻影矢 `volleySpeed` 9→11。
-5. **M1 之后的攻击**（§九清单剩余：血量分档的额外攻击形态、M1.5 双形态）。
-
-### 0.4 等用户拍板（~~四条~~ 剩两条，我都没动手）
+### 0.4 等用户拍板（两条）
 
 - **④ 月蛭砍不砍**（§八 建议砍）。
-- `mods/bloat_apocalypse/metadata.xml` 的 `<version>`（现 `0.1.0`）何时与代码串 `v0.1.0-m1.2` 对齐；**何时发布**（发布必须用户明确说「发布」，见 §九 红线）。
-- ~~%SystemDrive% 异常目录~~ **已删除 + gitignore**（2026-10-31，用户拍板"直接删"；内容=Windows 缓存垃圾副本 976K，疑为某次脚本 %SystemDrive% 未展开所致）。
-- ~~git 是否现在提交~~ **已提交推送**（三段：apo 入库 / 快照方案 / gitignore，HEAD=`7d66721`）。
+- **apo metadata 版本对齐/发布时机**（发布必须用户明确说「发布」，见 §九 红线）。
 
-### 0.5 本轮新查到的环境事实（别重复劳动，细节在 §10.8）
-
-- **CC Safety Net 声明 `run_code` 是无效动作**：已 `rule tool add run_code`、`rule verify` 全绿，但审计日志仍零条 run_code。
-  根因 = 它的 DSH 适配器 extract 只认 `bash`/`pwsh` 两个名字，`code` 参数映射不成命令。run_code 里嵌套的 ops_bash 调用**会**被审计。
-- **两个已发布 mod 的本地部署副本 `metadata.xml` 落后于仓库**：sweep 仓库 `<version>1.3.3` vs 部署副本 `1.0.0`（其余字段逐字节相同）；
-  ring 仓库=部署=`1.1.0`。工坊线上分别是 sweep **v1.0.5** / 眼睛 **v1.2.2**（`dist/workshop-candidates/{sweep,zh}/metadata.xml`）。
-  只影响本地 mod config 界面显示的数字，不影响工坊；且属**红线目录**，未经批准别去“对齐”。
-- 当前 `log.txt`（mtime 2026-10-31 09:39，4,663 行）是**又一次空跑**：5 条 `[bloatapo]` 全是加载行、零攻击窗口、末行 `Isaac has shut down successfully`。
-  无实测价值，故**故意没快照**。唯一有效证据 = `artifacts/logs/log_20261031-085937.txt`（60,216B，m1.2 实测通过那轮）；
-  `log_20261031-092918.txt` 同样是空跑，别当成“没生效”的证据。
-
-### 0.6 接手后的三条只读自检（期望值已写死）
+### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 176 开/176 闭 + 7 回调；sweep 126/126；ring 27/27）
-git status --porcelain=v1            # 期望 0 条（2026-10-31 起工作树干净）
-git rev-parse --short HEAD           # 期望 dc48005
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 228/228 + 7 回调；sweep 126/126；ring 27/27）
+git status --porcelain=v1            # 期望 0 条（工作树干净）
+git rev-parse --short HEAD           # 期望 cd5c23b（重放提交后会变）
 ```
 
-部署核对：游戏目录 `bloat_apocalypse\main.lua` md5 应为 `f0fa51ce…`（与仓库一致）。
-改完 lua 必过的语法闸门（本机无 lupa）：`D:\dsh-workspace\johnny_mod\tmp\pylibs\bin\luaparser.exe <file> -o artifacts/ast_x.json`，stderr 空 = 语法 OK。
-日志快照：`python tools/save_log.py` → `artifacts/logs/log_<ts>.txt` + `.bloat.txt`（`[bloat` 前缀全收）。
+部署核对：游戏目录 apo main.lua md5 应与仓库一致。语法闸门：luaparser.exe（stderr 空 = OK）。
+日志快照：`python tools/save_log.py`。
 
-### 0.7 红线（照 §九 原文，任何时候有效）
+### 0.6 红线（照 §九 原文，任何时候有效）
 
-- **不改** `mods/bloat_eye_maw_ring/`、`mods/bloat_brimstone_sweep/` 的任何文件（它们有同样的预警线伤害 bug，故意不碰）。
+- **不改** `mods/bloat_eye_maw_ring/`、`mods/bloat_brimstone_sweep/` 的任何文件。
 - 血量、攻击节奏全部走 CFG 常量；**校准期只调数值不改结构**。
 - 发布 = 用户明确说「发布」才做；其余流程见 §五/§六。
+- **多会话并存时：bloat_apocalypse/main.lua 只归一个会话写**（本次事故的根因）。
 
+## 一、现状速览
 ## 一、现状速览
 
 | 事项 | 状态 |
