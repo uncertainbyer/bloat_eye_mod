@@ -56,17 +56,22 @@ lines[i] = lines[i].replace("type=%s\"", "type=%s hp=%.0f\"").replace(
     "frame(), k, entDesc(eye))", "frame(), k, entDesc(eye), eye.HitPoints)")
 
 # 4) 幻影矢生命周期追踪（POST_PROJECTILE_UPDATE）
-i = find_prefix("if ModCallbacks.MC_POST_PROJECTILE_UPDATE then")
+i = find_prefix("if ModCallbacks.MC_POST_PROJECTILE_INIT then")
 lines[i:i] = [l + "\n" for l in [
- "mod:AddCallback(ModCallbacks.MC_POST_PROJECTILE_UPDATE, function(_, proj)",
- "    local d = proj:GetData()",
- "    if not d.isVolley then return end",
- "    d.age = (d.age or 0) + 1",
- "    if d.age % 10 == 0 then",
- '        log("volley bolt life f=%d age=%d pos=(%.0f,%.0f) vel=(%.1f,%.1f)",',
- "            frame(), d.age, proj.Position.X, proj.Position.Y, proj.Velocity.X, proj.Velocity.Y)",
- "    end",
- "end)",
+ "if ModCallbacks.MC_POST_PROJECTILE_UPDATE then",
+ "    mod:AddCallback(ModCallbacks.MC_POST_PROJECTILE_UPDATE, function(_, proj)",
+ "        local d = proj:GetData()",
+ "        if not d.isVolley then return end",
+ "        d.age = (d.age or 0) + 1",
+ "        if d.age % 10 == 0 then",
+ '            log("volley bolt life f=%d age=%d pos=(%.0f,%.0f) vel=(%.1f,%.1f)",',
+ "                frame(), d.age, proj.Position.X, proj.Position.Y, proj.Velocity.X, proj.Velocity.Y)",
+ "        end",
+ "    end)",
+ '    log("bolt lifetime tracking via POST_PROJECTILE_UPDATE")',
+ "else",
+ '    log("WARN: MC_POST_PROJECTILE_UPDATE missing -> no bolt lifetime tracking")',
+ "end",
  ""]]
 
 # 5) 小眼存活时长追踪（NPC_UPDATE 回收分支里加节流日志）

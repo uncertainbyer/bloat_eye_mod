@@ -188,6 +188,10 @@ local CFG = {
     tierTintDark = { 1.0, 0.20, 0.20, 0.40, 0, 0 },             -- 66%：暗红
     tierTintHot  = { 1.5, 1.15, 1.15, 1.00, 0.45, 0.20, 0.15 }, -- 33%：白热
 
+    -- ---- m1.5b：生成诊断与保护 ----
+    volleySpawnOffset    = 45,    -- 幻影矢出生点离 boss 中心的距离（避开 boss 本体碰撞圈）
+    harassmentEyeHpFloor = 40,    -- 小眼 HP 下限（低于则补到该值，防 0 血秒死）
+
     -- State 黑名单（数值全部来自 2026-10-27 实测日志）：
     --   4 = Walk/待机（放行）  6 = JumpUp  7 = JumpDown
     --   8 = Attack01           10 = AttackAlt02   13 = Attack02 / AttackAlt01（喷硫磺火）
@@ -694,7 +698,11 @@ local function spawnHarassEyes(boss)
             boss.Position + off, Vector.Zero, nil)
         local ed = eye:GetData()
         ed.apoHarassBorn = frame()
-        log("harass eye spawn f=%d idx=%d type=%s", frame(), k, entDesc(eye))
+        if eye.HitPoints < CFG.harassmentEyeHpFloor then
+            eye.MaxHitPoints = CFG.harassmentEyeHpFloor
+            eye.HitPoints = CFG.harassmentEyeHpFloor
+        end
+        log("harass eye spawn f=%d idx=%d type=%s hp=%.0f", frame(), k, entDesc(eye), eye.HitPoints)
     end
 end
 
@@ -709,7 +717,8 @@ local function spawnBolt(boss, angleOffDeg)
     local ca, sa = math.cos(a), math.sin(a)
     dir = Vector(dir.X * ca - dir.Y * sa, dir.X * sa + dir.Y * ca)
     local bolt = Isaac.Spawn(EntityType.ENTITY_PROJECTILE, 0, 0,
-        boss.Position + HEAD_OFFSET, dir * CFG.volleySpeed, nil):ToProjectile()
+        boss.Position + HEAD_OFFSET + dir * CFG.volleySpawnOffset,
+        dir * CFG.volleySpeed, nil):ToProjectile()
     if not bolt then
         log("WARN: volley bolt spawn failed f=%d", frame())
         return
@@ -840,6 +849,21 @@ elseif ModCallbacks.MC_POST_TEAR_UPDATE then
 else
     log("WARN: no tear callback, window suppression partial")
 end
+if ModCallbacks.MC_POST_PROJECTILE_UPDATE then
+    mod:AddCallback(ModCallbacks.MC_POST_PROJECTILE_UPDATE, function(_, proj)
+        local d = proj:GetData()
+        if not d.isVolley then return end
+        d.age = (d.age or 0) + 1
+        if d.age % 10 == 0 then
+            log("volley bolt life f=%d age=%d pos=(%.0f,%.0f) vel=(%.1f,%.1f)",
+                frame(), d.age, proj.Position.X, proj.Position.Y, proj.Velocity.X, proj.Velocity.Y)
+        end
+    end)
+    log("bolt lifetime tracking via POST_PROJECTILE_UPDATE")
+else
+    log("WARN: MC_POST_PROJECTILE_UPDATE missing -> no bolt lifetime tracking")
+end
+
 if ModCallbacks.MC_POST_PROJECTILE_INIT then
     mod:AddCallback(ModCallbacks.MC_POST_PROJECTILE_INIT, function(_, proj)
         suppressWindowAttack(proj)
@@ -859,9 +883,16 @@ end
 mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
     -- 小眼骚扰的限时回收（只看 apoHarassBorn 标记，不区分变体）
     local hd = npc:GetData()
-    if hd.apoHarassBorn and frame() - hd.apoHarassBorn > CFG.harassmentEyeLifeFrames then
-        npc:Remove()
-        return
+    if hd.apoHarassBorn then
+        local age = frame() - hd.apoHarassBorn
+        if age > CFG.harassmentEyeLifeFrames then
+            npc:Remove()
+            return
+        end
+        if age == 30 or age == 150 or age == 330 then
+            log("harass eye alive age=%d pos=(%.0f,%.0f) hp=%.0f",
+                age, npc.Position.X, npc.Position.Y, npc.HitPoints)
+        end
     end
     if npc.Type ~= BOSS_TYPE or npc.Variant ~= BODY_VARIANT then return end
     local d = npc:GetData()
@@ -1266,7 +1297,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.5a: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.5b: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
