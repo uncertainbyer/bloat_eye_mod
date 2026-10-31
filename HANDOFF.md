@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 **实测通过**——预警线两变体都无伤、环爆外扩成型；3d02d674 日志行小修已部署）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 实测通过；**m1.5 三攻击+骚扰+分档已部署（m1.5b 诊断版）待实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
@@ -7,7 +7,7 @@
 
 ## 〇、交接快照（2026-10-31 09:50 写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` v0.1.0-m1.2（扫掠）已实测通过；**m1.3 新增向心环爆已部署待实测**。
+**一句话**：`mods/bloat_apocalypse` v0.1.0-m1.2（扫掠）已实测通过；**m1.5 三攻击轮换（接力扫/环爆/幻影矢）+ 小眼骚扰 + 血量分档已部署（m1.5b 诊断版）待实测**。
 本节之后没有任何代码待落盘；下一轮的活是 **实测（68.1.0 回归✅已过 + 环爆首验）+ 数值微调**。
 
 本节之后没有任何代码待落盘；下一轮的活是 **测试 + 提交 + 数值微调**，不是改结构。
@@ -16,7 +16,7 @@
 
 | mod | 游戏目录状态 | main.lua | 备注 |
 | --- | --- | --- | --- |
-| `mods/bloat_apocalypse` | **ENABLED** | `3d02d674…`（1,125 行 / LF）src==dst | CFG **39 键**；metadata `<version>` 仍 `0.1.0`，loaded 串=v0.1.0-m1.4 |
+| `mods/bloat_apocalypse` | **ENABLED** | `576987f2…`（1,308 行 / LF）src==dst | CFG **61 键**（+22：volley/harassment/tier/m1.5b 诊断）；metadata `<version>` 仍 `0.1.0`，loaded 串=v0.1.0-m1.5b |
 
 | `mods/bloat_brimstone_sweep` | **DISABLED**（`disable.it` mtime 2026-10-29 23:22，用户主动关的）| `1f8a387a…`（39,850B）src==dst | 场上只有 `bloat_apocalypse` 一个 68.1 驱动 —— 这是刻意的 |
 | `mods/bloat_eye_maw_ring` | ENABLED | `74b834d8…`（8,159B）src==dst | 68.11 眼睛环；**红线目录，一字节没改过** |
