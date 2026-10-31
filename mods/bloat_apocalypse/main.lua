@@ -182,8 +182,8 @@ local CFG = {
     harassmentIntervalFrames = 600,  -- 每 20 秒骚扰一波
     harassmentCount          = 2,    -- 每波 2 只
     harassmentEyeLifeFrames  = 450,  -- 小眼存活 15 秒后回收
-    harassmentEyeType       = 68,   -- 68.11（若直出秒死：改 76 配 Variant 0 = 原版飞行眼）
-    harassmentEyeVariant     = 11,   -- 68.11；若直出秒死改 0 并把 Type 改 76（原版飞行眼）
+    harassmentEyeType       = 76,   -- 原版飞行眼（68.11 直出秒死已实锤两次；换回 Bloat 眼改 68——需先解自毁问题）
+    harassmentEyeVariant     = 0,
     -- ---- 血量分档（66%/33%）：换色 + 换档立刻安排一轮环爆 ----
     tierTintDark = { 1.0, 0.20, 0.20, 0.40, 0, 0 },             -- 66%：暗红
     tierTintHot  = { 1.5, 1.15, 1.15, 1.00, 0.45, 0.20, 0.15 }, -- 33%：白热
@@ -1040,6 +1040,22 @@ if ModCallbacks.MC_POST_UPDATE then
                 if boss:GetData().sweepState then anyWindow = true end
             end
         end
+        -- m1.5c 普查：环爆圈（isVolley）与骚扰眼（harassment 类型）存活普查（每 15 帧，仅有存活时记录）
+        if frame() % 15 == 0 then
+            local nb, ne = 0, 0
+            for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_PROJECTILE, 0, -1)) do
+                local pr = ent:ToProjectile()
+                if pr and pr:GetData().isVolley then
+                    nb = nb + 1
+                end
+            end
+            for _, ent2 in ipairs(Isaac.FindByType(CFG.harassmentEyeType, CFG.harassmentEyeVariant, -1)) do
+                ne = ne + 1
+            end
+            if nb > 0 or ne > 0 then
+                log("census f=%d volleyBolts=%d harassEyes=%d", frame(), nb, ne)
+            end
+        end
         -- 渲染前最后一道清扫：把本帧晚生成的 boss 激光也清掉（否则会闪 1~2 帧）
         if anyWindow then
             purgeBossLasers("post-update")
@@ -1297,7 +1313,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.5b: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.5c: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
