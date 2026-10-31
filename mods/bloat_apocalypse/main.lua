@@ -177,13 +177,15 @@ local CFG = {
     volleySpeed          = 9,      -- 弹速（px/帧；玩家 ≈6，弹更快但预判可躲）
     volleyLeadFrames     = 10,     -- 预判提前量（10帧≈0.33秒，月领主同款）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
+    volleyBoltVariant    = 2,      -- 弹体变体（2=大弹，兼顾可见性与 suppress 豁免标记）
+
     -- ---- 68.11 小眼骚扰 ----
     harassmentEnabled        = true,
     harassmentIntervalFrames = 600,  -- 每 20 秒骚扰一波
     harassmentCount          = 2,    -- 每波 2 只
     harassmentEyeLifeFrames  = 450,  -- 小眼存活 15 秒后回收
-    harassmentEyeType       = 76,   -- 原版飞行眼（68.11 直出秒死已实锤两次；换回 Bloat 眼改 68——需先解自毁问题）
-    harassmentEyeVariant     = 0,
+    harassmentEyeType       = 60,   -- Bloodshot Eye（定点眼球，玩家进入视线即吐弹）
+    harassmentEyeVariant     = 1,
     -- ---- 血量分档（66%/33%）：换色 + 换档立刻安排一轮环爆 ----
     tierTintDark = { 1.0, 0.20, 0.20, 0.40, 0, 0 },             -- 66%：暗红
     tierTintHot  = { 1.5, 1.15, 1.15, 1.00, 0.45, 0.20, 0.15 }, -- 33%：白热
@@ -706,38 +708,41 @@ local function spawnHarassEyes(boss)
     end
 end
 
-local function spawnBolt(boss, angleOffDeg)
+local function fireVolley(boss, spreadDeg)
     local p = nearestPlayer(boss)
     if not p then return end
     local predicted = p.Position + p.Velocity * CFG.volleyLeadFrames
-    local dir = predicted - boss.Position
+    local origin = boss.Position + HEAD_OFFSET
+    local dir = predicted - origin
     if dir:Length() < 1 then dir = Vector(1, 0) end
     dir = dir:Normalized()
-    local a = math.rad(angleOffDeg or 0)
-    local ca, sa = math.cos(a), math.sin(a)
-    dir = Vector(dir.X * ca - dir.Y * sa, dir.X * sa + dir.Y * ca)
-    local bolt = Isaac.Spawn(EntityType.ENTITY_PROJECTILE, 0, 0,
-        boss.Position + HEAD_OFFSET + dir * CFG.volleySpawnOffset,
-        dir * CFG.volleySpeed, nil):ToProjectile()
-    if not bolt then
-        log("WARN: volley bolt spawn failed f=%d", frame())
-        return
-    end
-    bolt.CollisionDamage = CFG.volleyDamage
-    bolt.FallingSpeed = 0
-    bolt.FallingAccel = 0
-    bolt.Height = 0
-    bolt:SetColor(Color(1, 0.15, 0.15, 1, 0.25, 0, 0), -1, 3, false, false)
-    log("volley bolt f=%d spread=%+.1f speed=%d", frame(), angleOffDeg or 0, CFG.volleySpeed)
-end
-
-local function fireVolley(boss, spreadDeg)
+    local params = ProjectileParams()
+    params.VelocityMulti = 1
+    params.FallingAccelModifier = 0
+    params.FallingSpeedModifier = 0
+    params.GridCollision = false            -- 穿墙（月领主弹幕同款）
+    params.Scale = 1.2
+    params.Color = Color(1, 0.15, 0.15, 1, 0.25, 0, 0)
+    params.Variant = CFG.volleyBoltVariant
+    local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
     local n = CFG.volleyBoltsPerVolley
     for k = 1, n do
         local off = 0
         if n > 1 then off = ((k - 1) / (n - 1) - 0.5) * 2 * CFG.volleySpreadDeg end
-        spawnBolt(boss, (spreadDeg or 0) + off)
+        local a = math.rad((spreadDeg or 0) + off)
+        local d = Vector(dir.X * math.cos(a) - dir.Y * math.sin(a),
+                         dir.X * math.sin(a) + dir.Y * math.cos(a))
+        boss:FireProjectiles(origin, d * CFG.volleySpeed, mode, params)
     end
+    -- 生成后立刻补伤害/标记（ProjectileParams 无 Damage 字段）
+    for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
+        local pr = ent:ToProjectile()
+        if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isVolley then
+            pr.CollisionDamage = CFG.volleyDamage
+            pr:GetData().isVolley = true
+        end
+    end
+    log("volley fired f=%d bolts=%d spread=%+.1f", frame(), n, spreadDeg or 0)
 end
 
 local function startVolley(boss)
@@ -813,6 +818,9 @@ local function applyTierTint(boss)
 end
 
 local function suppressWindowAttack(ent)
+    if ent.Type == EntityType.ENTITY_PROJECTILE and ent.Variant == CFG.volleyBoltVariant then
+        return  -- 本 mod 的幻影矢（伤害/标记由 fireVolley 设置）
+    end
     local src = ent.SpawnerEntity
     if src and src:Exists() and src.Type == BOSS_TYPE and src.Variant == BODY_VARIANT
        and src:GetData().sweepState then
@@ -1043,7 +1051,7 @@ if ModCallbacks.MC_POST_UPDATE then
         -- m1.5c 普查：环爆圈（isVolley）与骚扰眼（harassment 类型）存活普查（每 15 帧，仅有存活时记录）
         if frame() % 15 == 0 then
             local nb, ne = 0, 0
-            for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_PROJECTILE, 0, -1)) do
+            for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_PROJECTILE, CFG.volleyBoltVariant, -1)) do
                 local pr = ent:ToProjectile()
                 if pr and pr:GetData().isVolley then
                     nb = nb + 1
@@ -1313,7 +1321,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.5c: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.6: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
