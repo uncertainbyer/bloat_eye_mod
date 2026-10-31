@@ -182,6 +182,7 @@ local CFG = {
     harassmentIntervalFrames = 600,  -- 每 20 秒骚扰一波
     harassmentCount          = 2,    -- 每波 2 只
     harassmentEyeLifeFrames  = 450,  -- 小眼存活 15 秒后回收
+    harassmentEyeType       = 68,   -- 68.11（若直出秒死：改 76 配 Variant 0 = 原版飞行眼）
     harassmentEyeVariant     = 11,   -- 68.11；若直出秒死改 0 并把 Type 改 76（原版飞行眼）
     -- ---- 血量分档（66%/33%）：换色 + 换档立刻安排一轮环爆 ----
     tierTintDark = { 1.0, 0.20, 0.20, 0.40, 0, 0 },             -- 66%：暗红
@@ -717,7 +718,7 @@ local function spawnBolt(boss, angleOffDeg)
     bolt.FallingSpeed = 0
     bolt.FallingAccel = 0
     bolt.Height = 0
-    bolt:SetColor(Color(0.45, 0.05, 0.05, 1, 0.1, 0, 0), -1, 3, false, false)
+    bolt:SetColor(Color(1, 0.15, 0.15, 1, 0.25, 0, 0), -1, 3, false, false)
     log("volley bolt f=%d spread=%+.1f speed=%d", frame(), angleOffDeg or 0, CFG.volleySpeed)
 end
 
@@ -1265,7 +1266,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.5: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.5a: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
