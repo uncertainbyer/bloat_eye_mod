@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 实测通过；**m1.5c 已部署待实测**（幻影矢追踪+小眼切飞行眼 76）；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 实测通过；**m1.6 已部署待实测**（幻影矢改 FireProjectiles + 小眼切 Bloodshot Eye 60.1.0）；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
@@ -43,6 +43,9 @@ m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别�
    `harassmentEyeType` 键（Isaac.Spawn(nil,...) 每波抛错 ×7）→ m1.5a 已补（md5 `957d2c99…`，
    loaded 串=v0.1.0-m1.5a）。⚠ 骚扰眼直出秒死的风险仍在（68.11 直出即死的旧现象）——
    复测若生成后立即消失 → CFG 改原版飞行眼（harassmentEyeType=76 / harassmentEyeVariant=0）。
+   **⚠ m1.5a 复测已发生**：小眼 10 只生成后**仍秒死**（HP 下限 40 无效=引擎层移除/自毁）、幻影矢 4 发
+   生成但不可见（亮红也看不见=**生成即死或极短命**）→ **m1.6 = 小眼切 Bloodshot Eye 60.1.0 +
+   幻影矢改 boss:FireProjectiles 原版 API**（§10.12）。
    **⚠ m1.5a 复测已发生**：小眼 10 只生成后**仍秒死**（HP 下限 40 无效=引擎层移除/自毁）、幻影矢 4 发
    生成但不可见（亮红也看不见=**生成即死或极短命**）→ **m1.5c = 小眼切原版飞行眼 76 + 诊断普查**（§10.11）。
    - 判据：三攻击各成套（volley：`volley start` → 2×`volley bolt` → `window end`；`harass eye spawn`
@@ -1027,7 +1030,17 @@ TAKE_DMG 钩子本体不动（m1.2 起对"来源=激光"的拦截已实证有效
 - 注意：`POST_PROJECTILE_UPDATE` 钩子已注册但**从未对弹矢触发**（life 行 = 0）——本构建可能
   不触发该回调（同 MC_POST_NPC_UPDATE 缺失先例），故追踪改走 census 轮询。
 
-### 10.8 本轮环境侧的事（2026-10-31，与 mod 代码无关但会影响下一轮排障）
+### 10.12 m1.6：幻影矢改 FireProjectiles + 小眼切 Bloodshot Eye（2026-10-31，待实测）
+
+**m1.5c 复测（用户）**：幻影矢仍不可见、骚扰眼招成 Blastocyst Small（76.0.0——EntityType 76 =
+Blastocyst 家族，此前误记为飞行眼）；census 实锤：环爆圈 8 发全部活不过 15 帧（弹矢秒死）、
+Blastocyst 存活 225+ 帧（harasser 机制本身没问题，实体选错而已）。
+**m1.6 改法（用户指定候选）**：①骚扰眼切 **Bloodshot Eye 60.1.0**（定点眼球，玩家进视线即吐弹；
+候选还有 Kamikaze Leech 55.1.0）；②幻影矢改 **boss:FireProjectiles** 原版弹幕 API
+（渲染/物理/碰撞排除保证正常——Isaac.Spawn 裸生成弹矢秒死疑与此相关）；弹矢 Variant=2
+（suppress 豁免 + census 识别），伤害/标记生成后 FindInRadius 补设（ProjectileParams 无 Damage 字段）。
+**部署**：md5 src==dst（1,332 行）；git 5ba4206。**Lua 需重启游戏生效。**
+（2026-10-31，与 mod 代码无关但会影响下一轮排障）
 
 - **⚠ 回滚锚点已失效**：m1.1 的 main.lua（`0155687561b7db7d9c18fe334527c952`，43,900B）在游戏目录被 m1.2 覆盖，
   而 `mods/bloat_apocalypse/` **至今 untracked** → 仓库里没有它。**现在唯一的 m1.2 存世副本 = 工作树那份**，
