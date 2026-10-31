@@ -20,12 +20,11 @@
 
 游戏 = Repentance+ `v1.9.7.17`；`options.ini` 的 `EnableMods=1` + `EnableDebugConsole=1` 都在。
 
-### 0.2 ⚠ 唯一存世副本 = 未提交的 m1.2（本轮查到的新事实，比看起来重要）
+### 0.2 ~~唯一存世副本 = 未提交的 m1.2~~ **已入库（2026-10-31，用户批准后三段提交）**
 
-`mods/bloat_apocalypse/` 在 git 里是 **`??`（untracked）**，从没提交过。m1.1 那份代码（md5 `0155687561b7db7d9c18fe334527c952`，43,900B）
-**已经找不回来了** —— 部署副本被 m1.2 覆盖、仓库里又没提交，只剩本文档记录的 md5。
-→ **下一轮第一件事建议提交 git**（HEAD=`bfd2da0`；待提交 `?? mods/bloat_apocalypse/` + `M HANDOFF.md` + `M PLAN_bloat_final_boss.md` + `M tools/check_lua.py`）。
-  提交是改状态操作：先给方案、等用户批准再动。
+`mods/bloat_apocalypse/` 已全部提交：HEAD=`7d66721`，工作树干净，远端 `ls-remote` 已核实一致。
+历史包袱留档：m1.1 那份代码（md5 `0155687561b7db7d9c18fe334527c952`，43,900B）在入库前就已被
+m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别再攒**。
 
 ### 0.3 下一轮该做的事（按优先级）
 
@@ -36,12 +35,12 @@
    `sweepBeamGapDeg` 45→30 → `sweepArcDegrees` 110→90 → `sweepBeamMaxDistance` 480→380。
 3. **M1 的下一个攻击**（§九「后续攻击逐个加」第一条 = 向心环爆：复用眼睛 mod 的黑圈代码反向用）。每加一个实测一次。
 
-### 0.4 等用户拍板（四条，我都没动手）
+### 0.4 等用户拍板（~~四条~~ 剩两条，我都没动手）
 
 - **④ 月蛭砍不砍**（§八 建议砍）。
-- `D:\dsh-workspace\bloat_eye_mod\%SystemDrive%\` 异常目录（4 个文件，`ProgramData\...\cversions.2.db` 之类）：删不删 + 要不要加 `.gitignore`。
 - `mods/bloat_apocalypse/metadata.xml` 的 `<version>`（现 `0.1.0`）何时与代码串 `v0.1.0-m1.2` 对齐；**何时发布**（发布必须用户明确说「发布」，见 §九 红线）。
-- git 是否现在提交（见 0.2）。
+- ~~%SystemDrive% 异常目录~~ **已删除 + gitignore**（2026-10-31，用户拍板"直接删"；内容=Windows 缓存垃圾副本 976K，疑为某次脚本 %SystemDrive% 未展开所致）。
+- ~~git 是否现在提交~~ **已提交推送**（三段：apo 入库 / 快照方案 / gitignore，HEAD=`7d66721`）。
 
 ### 0.5 本轮新查到的环境事实（别重复劳动，细节在 §10.8）
 
@@ -58,8 +57,8 @@
 
 ```powershell
 python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 176 开/176 闭 + 7 回调；sweep 126/126；ring 27/27）
-git status --porcelain=v1            # 期望恰好 5 条：M HANDOFF.md / M PLAN_bloat_final_boss.md / M tools/check_lua.py / ?? %SystemDrive%/ / ?? mods/bloat_apocalypse/
-git rev-parse --short HEAD           # 期望 bfd2da0
+git status --porcelain=v1            # 期望 0 条（2026-10-31 起工作树干净）
+git rev-parse --short HEAD           # 期望 7d66721
 ```
 
 部署核对：游戏目录 `bloat_apocalypse\main.lua` md5 应为 `f0fa51ce…`（与仓库一致）。
@@ -81,7 +80,7 @@ git rev-parse --short HEAD           # 期望 bfd2da0
 | 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 —— **旧扫掠 mod 与 `bloat_apocalypse` 到 m1.2 实测为止都只验到 68.1.1**（代码路径自 v1.3.0 未变，理论无回归），下次顺手 `spawn 68.1` 看一眼（不阻塞新项目） |
 | 待办 | **两个已发布 mod 无待办**（工坊最新：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**）。**新项目 `mods/bloat_apocalypse` 已建到 v0.1.0-m1.2 且实测通过**（§十，最新 10.7/10.8）；未提交、未发布 |
 | 终极 Boss | 双形态（Peep 3.5k → Bloat 7.5k，总 ~1.1 万）已拍板；入口=自定义挑战、双手=裁 Bloat 贴图、结构=`bloat_apocalypse`。**M1 骨架已建成 = v0.1.0-m1.2（Bloat 狂暴单体 + 同向接力双束），两轮手感缺陷已修完并实测通过**。下一步见 §10.7 末段调参顺序 / §10.6 旧账 |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `bfd2da0`（HANDOFF 收尾提交）；**工作树脏未提交**：`M HANDOFF.md`、`M PLAN_bloat_final_boss.md`、`M tools/check_lua.py`、`?? mods/bloat_apocalypse/`、`?? %SystemDrive%/`（后者是异常目录，等用户拍板，见 §10.8 附近备注）；toolkit 仓库 = 7db1409 |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `7d66721`（2026-10-31：bloat_apocalypse 入库 + 快照/工具/文档 + gitignore），**工作树干净**、远端已核实一致；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证：双变体、预览图更换（§六·补三）、单变体发布 `-Variant`（§六·补四）、CRLF 回写坑（§六·补四） |
 
 ## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
