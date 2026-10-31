@@ -131,7 +131,9 @@ local CFG = {
     burstRingCount       = 3,      -- 每次环爆的圈数
     burstRingSpacing     = 20,     -- 相邻两圈出现间隔（帧）
     burstRingLifeFrames  = 90,     -- 单圈寿命（90帧=3秒：半径 260 → 0 线性收缩）
-    burstRingStartRadius = 260,    -- 圈起始半径（像素）
+    burstChargeFrames    = 30,     -- 张嘴预警时长（30帧=1秒）：先张嘴再放圈
+    burstRingMinRadius   = 20,     -- 圈出生半径（从 boss 中心向外扩张的起点）
+    burstRingMaxRadius   = 260,    -- 圈扩张终点（像素）
     burstRingGraceFrames = 10,     -- 生成后前 10 帧≈0.33秒无伤害（与扫掠同款规则）
     burstRingDamage      = 2,      -- 碰撞伤害（2 = 一整颗红心）
 
@@ -491,8 +493,11 @@ local function startCharge(boss)
         -- 引擎接管颜色的变体（68.1.1）把预警激光从 boss 名下**脱钩**：
         -- Source 传 nil、不设 Parent → 引擎无处继承 boss color，THIN_RED 按贴图原色渲染。
         -- 归属/清扫全走 GetData().isAim，不依赖 Parent；charge 期 boss 被钉死，位置恒定。
-        local source = boss
-        if d.engineTinted and CFG.aimChampionDetach then source = nil end
+        -- m1.4：无条件脱钩。普通 68.1.0 的预警线挂在 boss 名下时，引擎把它的伤害归属到 boss，
+        -- MC_ENTITY_TAKE_DMG 的 isAim 判定看到的是 boss → 拦截不命中 → 预警线带伤害（实测不对称根因）。
+        -- 脱钩后来源=激光本体，两种变体都被拦截。窗口内 boss 钉死、位置恒定，脱钩无副作用。
+        local source = nil
+        -- （原条件脱钩只覆盖绿变体——普通变体的预警线因此带伤害，已改为无条件脱钩）
         local timeout = CFG.sweepChargeFrames + 10
         for i, sp in ipairs(d.aimSpecs) do
             local angle = clampAngle(sp.start)
@@ -631,9 +636,9 @@ end
 
 local function startBurst(boss)
     local d = boss:GetData()
-    d.sweepState = "burst"
+    d.sweepState = "burstCharge"  -- 先张嘴 1 秒预警
     d.burstTotal = CFG.burstRingLifeFrames + (CFG.burstRingCount - 1) * CFG.burstRingSpacing
-    d.burstT = d.burstTotal
+    d.burstT = CFG.burstChargeFrames  -- burstCharge 走完才进入放圈阶段
     d.burstSpawned = 0
     d.frozenPos = Vector(boss.Position.X, boss.Position.Y)  -- 钉死起点（拷贝向量）
     -- 清掉残留的上一轮环/扫掠激光 + 窗口开始瞬间就已存在的 boss 光束（同 startCharge）
@@ -669,8 +674,9 @@ local function sweepEnforce(npc)
     local spr = npc:GetSprite()
     spr:Play(CFG.sweepAnim, true)
     local f
-    if d.sweepState == "charge" then
-        local elapsed = CFG.sweepChargeFrames - (d.sweepT or 0)
+    if d.sweepState == "charge" or d.sweepState == "burstCharge" then
+        local phaseTotal = (d.sweepState == "charge") and CFG.sweepChargeFrames or CFG.burstChargeFrames
+        local elapsed = phaseTotal - (d.sweepT or 0)
         local p = math.min(1, elapsed / CFG.sweepAnimChargeFrames)
         f = math.floor(p * CFG.sweepAnimChargeEnd)
         -- 蓄力全身变红：
@@ -785,6 +791,15 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.sweepState = "fire"
                 d.sweepT = CFG.sweepFireFrames
                 fireSweep(npc)
+            end
+        elseif d.sweepState == "burstCharge" then
+            d.burstT = d.burstT - 1
+            if d.burstT <= 0 then
+                d.sweepState = "burst"
+                d.burstT = CFG.burstRingLifeFrames + (CFG.burstRingCount - 1) * CFG.burstRingSpacing
+                d.burstTotal = d.burstT
+                d.burstSpawned = 0
+                log("burst rings begin f=%d rings=%d", frame(), CFG.burstRingCount)
             end
         elseif d.sweepState == "burst" then
             d.burstT = d.burstT - 1
@@ -941,7 +956,7 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
         end
         d.age = (d.age or 0) + 1
         local t = math.min(d.age / CFG.burstRingLifeFrames, 1)
-        laser.Radius = CFG.burstRingStartRadius * (1 - t)
+        laser.Radius = CFG.burstRingMinRadius + (CFG.burstRingMaxRadius - CFG.burstRingMinRadius) * t
         laser.CollisionDamage = (d.age > CFG.burstRingGraceFrames) and CFG.burstRingDamage or 0
         if d.age == CFG.burstRingGraceFrames + 1 then
             log("burst ring damage on f=%d idx=%s (age=%d radius=%.0f)",
@@ -1098,7 +1113,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.3a: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.4: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
