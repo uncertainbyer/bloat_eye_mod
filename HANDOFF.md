@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：M1 骨架已建成并部署，v0.1.0-m1.2 手感修复**已实测通过**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：m1.2 手感修复已实测通过；**m1.3 向心环爆已实现待实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
@@ -7,14 +7,17 @@
 
 ## 〇、交接快照（2026-10-31 09:50 写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` **v0.1.0-m1.2 已建成、已部署、已实测通过**（两轮手感缺陷 —— 预警线有伤害、双束对扫躲不掉 —— 全部修完）。
+**一句话**：`mods/bloat_apocalypse` v0.1.0-m1.2（扫掠）已实测通过；**m1.3 新增向心环爆已部署待实测**。
+本节之后没有任何代码待落盘；下一轮的活是 **实测（68.1.0 回归✅已过 + 环爆首验）+ 数值微调**。
+
 本节之后没有任何代码待落盘；下一轮的活是 **测试 + 提交 + 数值微调**，不是改结构。
 
 ### 0.1 部署态（本轮逐条实测核过，md5 一致 = 无需重新部署）
 
 | mod | 游戏目录状态 | main.lua | 备注 |
 | --- | --- | --- | --- |
-| `mods/bloat_apocalypse` | **ENABLED** | `f0fa51ce898f4d213f6a7756da9a85c0`（51,807B / 1,000 行 / LF）src==dst | CFG **32 键**；metadata `f2903210…`（1,227B / CRLF），`<version>` 仍写 `0.1.0` |
+| `mods/bloat_apocalypse` | **ENABLED** | `e5382e22…`（1,105 行 / LF）src==dst | CFG **39 键**（+7 环爆）；metadata `<version>` 仍 `0.1.0`，loaded 串=v0.1.0-m1.3 |
+
 | `mods/bloat_brimstone_sweep` | **DISABLED**（`disable.it` mtime 2026-10-29 23:22，用户主动关的）| `1f8a387a…`（39,850B）src==dst | 场上只有 `bloat_apocalypse` 一个 68.1 驱动 —— 这是刻意的 |
 | `mods/bloat_eye_maw_ring` | ENABLED | `74b834d8…`（8,159B）src==dst | 68.11 眼睛环；**红线目录，一字节没改过** |
 
@@ -28,8 +31,11 @@ m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别�
 
 ### 0.3 下一轮该做的事（按优先级）
 
-1. **普通 68.1.0 回归**（m00014，用户置后）：进游戏 `spawn 68.1`。
-   m1.1、m1.2 两轮实测**都只覆盖 68.1.1**（`sub=1 tinted=true overlay=true`）→ `resetBossColor` 的存档/恢复路径仍未验到。
+1. ~~普通 68.1.0 回归~~ **✅ 已通过**（2026-10-31 日志：3 窗口全流程成套，direct-spr.Color 路径正确，零泄漏零报错）。
+2. **向心环爆首验（m1.3 新增，下一轮重点）**：`gate pass ... attack=burst` → `burst start` → 3×`burst ring spawn`（逐个出现，间隔 20 帧）
+   → 圈从 260 向心收缩、`burst ring damage on`（age=11）→ `window end ... rings=3`；攻击与接力扫轮换出场
+   （gate pass 行新增 `attack=` 字段）。68.1.1 的圈会被染绿=有意保留。数值都在 `CFG.burst*`。
+
    判据照 §三·补八 的日志表 + §10.7 那五条。**这是旧 mod 与新 mod 共有的唯一空白。**
 2. **可选数值加压**（手感已达标：用户体感「现在差不多能跑开了」）：想更难躲就按顺序调，**只调数值不动结构** ——
    `sweepBeamGapDeg` 45→30 → `sweepArcDegrees` 110→90 → `sweepBeamMaxDistance` 480→380。
@@ -58,7 +64,7 @@ m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别�
 ```powershell
 python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 176 开/176 闭 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（2026-10-31 起工作树干净）
-git rev-parse --short HEAD           # 期望 7d66721
+git rev-parse --short HEAD           # 期望 dc48005
 ```
 
 部署核对：游戏目录 `bloat_apocalypse\main.lua` md5 应为 `f0fa51ce…`（与仓库一致）。
@@ -80,7 +86,7 @@ git rev-parse --short HEAD           # 期望 7d66721
 | 待解决 | **无阻塞项**。唯一未覆盖：普通 68.1.0 —— **旧扫掠 mod 与 `bloat_apocalypse` 到 m1.2 实测为止都只验到 68.1.1**（代码路径自 v1.3.0 未变，理论无回归），下次顺手 `spawn 68.1` 看一眼（不阻塞新项目） |
 | 待办 | **两个已发布 mod 无待办**（工坊最新：眼睛 [3827076565](https://steamcommunity.com/sharedfiles/filedetails/?id=3827076565) = **v1.2.2**；扫掠 [3828686827](https://steamcommunity.com/sharedfiles/filedetails/?id=3828686827) = **v1.0.5**）。**新项目 `mods/bloat_apocalypse` 已建到 v0.1.0-m1.2 且实测通过**（§十，最新 10.7/10.8）；未提交、未发布 |
 | 终极 Boss | 双形态（Peep 3.5k → Bloat 7.5k，总 ~1.1 万）已拍板；入口=自定义挑战、双手=裁 Bloat 贴图、结构=`bloat_apocalypse`。**M1 骨架已建成 = v0.1.0-m1.2（Bloat 狂暴单体 + 同向接力双束），两轮手感缺陷已修完并实测通过**。下一步见 §10.7 末段调参顺序 / §10.6 旧账 |
-| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `7d66721`（2026-10-31：bloat_apocalypse 入库 + 快照/工具/文档 + gitignore），**工作树干净**、远端已核实一致；toolkit 仓库 = 7db1409 |
+| GitHub | 私库 uncertainbyer/bloat_eye_mod，HEAD = `dc48005`（m1.3 + 快照收尾），**工作树干净**；toolkit 仓库 = 7db1409 |
 | 发布工程 | toolkit 全链路实证：双变体、预览图更换（§六·补三）、单变体发布 `-Variant`（§六·补四）、CRLF 回写坑（§六·补四） |
 
 ## 一·补一 v1.2.0 实测结论（2026-10-27 18:12 读到的日志）
@@ -959,6 +965,23 @@ L93 `sweepLaserCount` 注释、L819 ② 分支注释。
 
 若仍嫌难躲，**只调数值别动结构**，按顺序：`sweepBeamGapDeg` 45→30 → `sweepArcDegrees` 110→90 →
 `sweepBeamMaxDistance` 480→380。
+
+### 10.9 向心环爆实现（v0.1.0-m1.3，2026-10-31，待实测）+ 一次并发写入事故
+
+**9 处改动**：CFG +7 键（burst*）；新增 `spawnBurstRing`/`startBurst`（环=Isaac.Spawn THICK_RED + subtype 3，Parent=boss，半径/伤害逐帧自驱动——眼睛 mod 同款经验）；NPC_UPDATE 轮换分发
+（sweep↔burst 交替，gate pass 行新增 `attack=` 字段）；burst 状态分支（按 spacing 逐个放圈、窗口结束复位）；POST_LASER_UPDATE ②′ 驱动分支（半径 260→0 线性、grace 10 帧后伤害 2、无主圈清理）；
+三处豁免（purgeBossLasers/① 压制/WARN 检查排除 isBurstRing，否则圈会被窗口压制误杀）。
+68.1.1 的圈被染绿=绿 boss 绿圈，故意保留（同 v1.3.2 的 champion 染色结论）。
+
+**⚠ 并发写入事故（已恢复，教训留档）**：本轮实现时另一会话仍在活动，我的写入与它的保存互相覆盖，
+工作树副本一度变成 1,440 行杂交体且语法损坏（185/188）。恢复链：git HEAD（7d66721，m1.2 已入库）
+→ checkout 干净基线 → 重放 9 处改动。**教训：①多会话并存时改同一个文件必须先确认归属；
+②python 脚本 replace_line 的参数传字符串会被逐字符展开成 N 行（必须传列表）——这类事故
+check_lua 的配平检查能立刻抓出来**。
+
+**版本**：代码串 v0.1.0-m1.3；metadata 仍 0.1.0；部署 md5 `e5382e22…`（1,105 行 LF，src==dst）；
+git `60f8ddc→dc48005`（amend loaded 串后 force-with-lease 补推）。
+
 
 ### 10.8 本轮环境侧的事（2026-10-31，与 mod 代码无关但会影响下一轮排障）
 
