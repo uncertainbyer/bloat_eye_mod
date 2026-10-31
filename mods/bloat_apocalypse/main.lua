@@ -631,7 +631,7 @@ local function spawnBurstRing(boss, idx)
     ld.burstIdx = idx
     ld.age = 0
     log("burst ring spawn f=%d idx=%d radius=%d timeout=%d",
-        frame(), idx, CFG.burstRingStartRadius, ring.Timeout)
+        frame(), idx, CFG.burstRingMinRadius, ring.Timeout)
 end
 
 local function startBurst(boss)
