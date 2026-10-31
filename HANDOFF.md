@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 实测通过；**m1.6 已部署待实测**（幻影矢改 FireProjectiles + 小眼切 Bloodshot Eye 60.1.0）；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：apo 回退至 m1.6 干净态；**m1.7 重放方案就绪——新对话按 §〇 执行**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
