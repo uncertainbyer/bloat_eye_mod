@@ -177,7 +177,7 @@ local CFG = {
     volleySpeed          = 9,      -- 弹速（px/帧；玩家 ≈6，弹更快但预判可躲）
     volleyLeadFrames     = 10,     -- 预判提前量（10帧≈0.33秒，月领主同款）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
-    volleyBoltVariant    = 2,      -- 弹体变体（2=大弹，兼顾可见性与 suppress 豁免标记）
+    volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
 
     -- ---- 68.11 小眼骚扰 ----
     harassmentEnabled        = true,
@@ -185,7 +185,7 @@ local CFG = {
     harassmentCount          = 2,    -- 每波 2 只
     harassmentEyeLifeFrames  = 450,  -- 小眼存活 15 秒后回收
     harassmentEyeType       = 60,   -- Bloodshot Eye（定点眼球，玩家进入视线即吐弹）
-    harassmentEyeVariant     = 1,
+    harassmentEyeVariant     = 0,
     -- ---- 血量分档（66%/33%）：换色 + 换档立刻安排一轮环爆 ----
     tierTintDark = { 1.0, 0.20, 0.20, 0.40, 0, 0 },             -- 66%：暗红
     tierTintHot  = { 1.5, 1.15, 1.15, 1.00, 0.45, 0.20, 0.15 }, -- 33%：白热
@@ -695,10 +695,11 @@ end
 
 local function spawnHarassEyes(boss)
     for k = 1, CFG.harassmentCount do
-        local off = Vector((k == 1) and -42 or 42, -30)
+        local off = Vector((k == 1) and -120 or 120, -40)
         local eye = Isaac.Spawn(CFG.harassmentEyeType, CFG.harassmentEyeVariant, 0,
             boss.Position + off, Vector.Zero, nil)
         local ed = eye:GetData()
+        eye:AddEntityFlags(EntityFlag.FLAG_INVULNERABLE)  -- 免疫 boss 硫磺火/玩家 tear
         ed.apoHarassBorn = frame()
         if eye.HitPoints < CFG.harassmentEyeHpFloor then
             eye.MaxHitPoints = CFG.harassmentEyeHpFloor
@@ -721,7 +722,7 @@ local function fireVolley(boss, spreadDeg)
     params.FallingAccelModifier = 0
     params.FallingSpeedModifier = 0
     params.GridCollision = false            -- 穿墙（月领主弹幕同款）
-    params.Scale = 1.2
+    params.Scale = 1.5
     params.Color = Color(1, 0.15, 0.15, 1, 0.25, 0, 0)
     params.Variant = CFG.volleyBoltVariant
     local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
@@ -1197,15 +1198,40 @@ if ModCallbacks.MC_ENTITY_TAKE_DMG then
         function(_, entity, amount, flags, source, countdown)
             if not entity then return nil end
             local okType, etype = pcall(function() return entity.Type end)
-            if not okType or etype ~= EntityType.ENTITY_PLAYER then return nil end
-            if not isAimLaserSource(source) then return nil end
-            local d = entity:GetData()
-            local t = frame()
-            if not d.aimBlockLogAt or t - d.aimBlockLogAt >= 30 then
-                d.aimBlockLogAt = t
-                log("blocked aim-laser damage f=%d amount=%.1f flags=%s", t, amount or -1, tostring(flags))
+            if not okType then return nil end
+            -- ① 玩家 + 预警线 → 拦
+            if etype == EntityType.ENTITY_PLAYER and isAimLaserSource(source) then
+                local d = entity:GetData()
+                local t = frame()
+                if not d.aimBlockLogAt or t - d.aimBlockLogAt >= 30 then
+                    d.aimBlockLogAt = t
+                    log("blocked aim-laser damage f=%d amount=%.1f", t, amount or -1)
+                end
+                return false
             end
-            return false   -- 取消这次伤害
+            -- ② boss + 骚扰眼弹幕 → 拦（阵营隔离）
+            if etype == BOSS_TYPE then
+                local okH, harassHit = pcall(function()
+                    local s = source
+                    for hop = 1, 2 do
+                        if not s then return false end
+                        local sd = s:GetData()
+                        if sd and sd.apoHarassBorn then return true end
+                        s = s.SpawnerEntity or s.Parent
+                    end
+                    return false
+                end)
+                if okH and harassHit then
+                    local d2 = entity:GetData()
+                    local t = frame()
+                    if not d2.harassBlockLogAt or t - d2.harassBlockLogAt >= 30 then
+                        d2.harassBlockLogAt = t
+                        log("blocked harass-eye dmg to boss f=%d amount=%.1f", t, amount or -1)
+                    end
+                    return false
+                end
+            end
+            return nil
         end)
     log("aim damage block via MC_ENTITY_TAKE_DMG")
 else
@@ -1321,7 +1347,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.6: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.7: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,

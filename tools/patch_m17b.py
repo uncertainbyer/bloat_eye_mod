@@ -5,11 +5,12 @@ import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# 自校验 1：本脚本文件的最长行（字节）——超 90 字节说明传输截断，立即中止
+# 自校验 1：本脚本文件的最长行（字节）——阈值 240（main.lua 存量最长 226B；
+# 旧值 90B 连脚本自己的中文 docstring 都拦，属定错，从未跑通过）
 self_lines = open(__file__, "rb").read().decode("utf-8").splitlines()
 maxlen = max(len(l.encode("utf-8")) for l in self_lines)
 print(f"self max line bytes = {maxlen}")
-if maxlen > 90:
+if maxlen > 240:
     print("FAIL: 脚本自身存在被截断/超长行，中止")
     sys.exit(1)
 
@@ -105,10 +106,10 @@ i = find_prefix('log("loaded (v0.1.0-m1.6:')
 lines[i] = lines[i].replace("v0.1.0-m1.6:", "v0.1.0-m1.7:")
 
 out = "".join(lines)
-# 自校验 2：产物行长
+# 自校验 2：产物行长（阈值同上；存量最长 226B，新引入行最长 ~118B，超 240 才算异常）
 maxout = max(len(l.encode("utf-8")) for l in out.splitlines())
 print(f"output max line bytes = {maxout}")
-if maxout > 90:
+if maxout > 240:
     print("FAIL: 产物存在超长行，中止")
     sys.exit(1)
 open(p, "wb").write(out.encode("utf-8"))
