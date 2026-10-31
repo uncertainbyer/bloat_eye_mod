@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 已部署待实测——预警线伤害不对称修复 + 环爆改外扩张嘴预警）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31：apo m1.4 **实测通过**——预警线两变体都无伤、环爆外扩成型；3d02d674 日志行小修已部署）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
@@ -16,7 +16,7 @@
 
 | mod | 游戏目录状态 | main.lua | 备注 |
 | --- | --- | --- | --- |
-| `mods/bloat_apocalypse` | **ENABLED** | `e5382e22…`（1,105 行 / LF）src==dst | CFG **39 键**（+7 环爆）；metadata `<version>` 仍 `0.1.0`，loaded 串=v0.1.0-m1.3 |
+| `mods/bloat_apocalypse` | **ENABLED** | `3d02d674…`（1,125 行 / LF）src==dst | CFG **39 键**；metadata `<version>` 仍 `0.1.0`，loaded 串=v0.1.0-m1.4 |
 
 | `mods/bloat_brimstone_sweep` | **DISABLED**（`disable.it` mtime 2026-10-29 23:22，用户主动关的）| `1f8a387a…`（39,850B）src==dst | 场上只有 `bloat_apocalypse` 一个 68.1 驱动 —— 这是刻意的 |
 | `mods/bloat_eye_maw_ring` | ENABLED | `74b834d8…`（8,159B）src==dst | 68.11 眼睛环；**红线目录，一字节没改过** |
@@ -39,7 +39,9 @@ m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别�
    - **预警线伤害不对称实锤**（绿无伤/普通有伤）→ 根因=挂 Parent 的激光伤害归属到 boss、
      TAKE_DMG 的 isAim 判定落空 → **m1.4 修法=预警线无条件脱钩**（普通变体无副作用：窗口内 boss 钉死、
      holdAimLaser 逐帧钉角度、位置恒定）。
-3. **m1.4 实测判据**：`loaded ... m1.4` → `gate pass` → `burst start`（张嘴 1 秒+脉冲）→ `burst rings begin` →
+3. ~~m1.4 实测判据~~ **✅ 已通过**（2026-10-31 15:15 日志）：gate pass ×9（sweep/burst 交替）、burst 4 窗口
+   （rings begin→damage on ×12=4×3 圈→window end rings=3）、fired ×5、**blocked aim-laser ×7 分布在两变体窗口**
+   （不对称修复实锤）。小瑕疵：burst ring spawn 日志行引用已删键报错 ×4（圈本体不受影响）→ 3d02d674 已修。
    3×`burst ring spawn`（逐个出现）→ 圈**向外**扩张、`burst ring damage on`（age=11）→ `window end ... rings=3`；
    **两种变体贴预警线都不掉血**（`blocked aim-laser damage` 在两种变体的窗口都应出现）；
    若普通变体仍掉血 → 把当时 `blocked`/`window end` 行发我（说明归属还有第三种形态）。
@@ -989,7 +991,7 @@ check_lua 的配平检查能立刻抓出来**。
 git `60f8ddc→dc48005`（amend loaded 串后 force-with-lease 补推）。
 
 
-### 10.10 m1.4：预警线不对称修复 + 环爆改外扩（2026-10-31，待实测）
+### 10.10 m1.4：预警线不对称修复 + 环爆改外扩（2026-10-31，**已实测通过**）
 
 **① 预警线伤害不对称（绿无伤/普通有伤）根因实锤**：apo 的 aim 生成是条件脱钩——
 `if d.engineTinted and CFG.aimChampionDetach then source = nil`。普通 68.1.0 不脱钩 → 激光挂 boss 名下 →
