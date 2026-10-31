@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Bloat Apocalypse</name>
+    <directory>bloat_apocalypse</directory>
+    <id>0</id>
+    <description>[WORK IN PROGRESS — M1 skeleton, not for release]
+
+The Bloat, deified: a final-form boss project. Stage 2 (Bloat berserk, ~7.5k HP)
+of a planned two-form fight.
+
+Current build (v0.1.0-m1.2) contains the M1 skeleton only: the proven infrastructure
+ported from Bloat Brimstone Sweep (trigger gating, forced animation timeline,
+attack suppression, charge red-pulse, warning laser) plus the first milestone
+attack — two death rays that relay-sweep one shared 110-degree danger sector
+(250 degrees stay untouched throughout), starting 45 degrees apart and both
+turning the same way, so any side you clear stays clear. The aim axis is locked
+when the charge begins (1.5s of honest warning) and beam length is capped at 480
+so the beam tail is real cover. Warning lasers deal no damage at all.
+
+Standalone: does not require Bloat Eye Maw Ring or Bloat Brimstone Sweep.
+WARNING: conflicts with Bloat Brimstone Sweep (both drive 68.1) — enable only one.</description>
+    <version>0.1.0</version>
+    <visibility>Private</visibility>
+</metadata>
