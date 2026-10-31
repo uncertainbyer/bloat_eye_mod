@@ -167,6 +167,26 @@ local CFG = {
     gateMaxSpeed          = 0.1,
     gateBlockLaser        = true,
     gateBlockAnims        = { "jump" },          -- 小写子串匹配（Bloat 是 JumpUp / JumpDown）
+    -- ---- 幻影矢轮射（v0.1.0-m1.5 第三攻击：穿墙弹幕 + 0.33 秒预判）----
+    volleyEnabled        = true,   -- false = 轮换里跳过
+    volleyWindowFrames   = 30,     -- 站桩窗口（30帧=1秒）
+    volleyFireAt         = 10,     -- 窗口第几帧放第一轮（第二轮在 +volleySpacingFrames 后）
+    volleySpacingFrames  = 12,     -- 两轮间隔（帧）
+    volleyBoltsPerVolley = 2,      -- 每轮弹数（月领主同款 2 发）
+    volleySpreadDeg      = 8,      -- 双弹夹角
+    volleySpeed          = 9,      -- 弹速（px/帧；玩家 ≈6，弹更快但预判可躲）
+    volleyLeadFrames     = 10,     -- 预判提前量（10帧≈0.33秒，月领主同款）
+    volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
+    -- ---- 68.11 小眼骚扰 ----
+    harassmentEnabled        = true,
+    harassmentIntervalFrames = 600,  -- 每 20 秒骚扰一波
+    harassmentCount          = 2,    -- 每波 2 只
+    harassmentEyeLifeFrames  = 450,  -- 小眼存活 15 秒后回收
+    harassmentEyeVariant     = 11,   -- 68.11；若直出秒死改 0 并把 Type 改 76（原版飞行眼）
+    -- ---- 血量分档（66%/33%）：换色 + 换档立刻安排一轮环爆 ----
+    tierTintDark = { 1.0, 0.20, 0.20, 0.40, 0, 0 },             -- 66%：暗红
+    tierTintHot  = { 1.5, 1.15, 1.15, 1.00, 0.45, 0.20, 0.15 }, -- 33%：白热
+
     -- State 黑名单（数值全部来自 2026-10-27 实测日志）：
     --   4 = Walk/待机（放行）  6 = JumpUp  7 = JumpDown
     --   8 = Attack01           10 = AttackAlt02   13 = Attack02 / AttackAlt01（喷硫磺火）
@@ -664,6 +684,63 @@ end
 -- 钉死位置 + 自管时间轴播放张嘴动画 + 蓄力脉冲
 -- ⚠ 必须在 AI 之后的阶段执行（本构建无 MC_POST_NPC_UPDATE，用 MC_POST_UPDATE 全局后更新）；
 --   动画每帧 Play(reset)+SetFrame —— 不跟 AI 抢动画状态，AI 插手也改不了帧
+-- ============ 小眼骚扰 / 幻影矢轮射（v0.1.0-m1.5） ============
+
+local function spawnHarassEyes(boss)
+    for k = 1, CFG.harassmentCount do
+        local off = Vector((k == 1) and -42 or 42, -30)
+        local eye = Isaac.Spawn(CFG.harassmentEyeType, CFG.harassmentEyeVariant, 0,
+            boss.Position + off, Vector.Zero, nil)
+        local ed = eye:GetData()
+        ed.apoHarassBorn = frame()
+        log("harass eye spawn f=%d idx=%d type=%s", frame(), k, entDesc(eye))
+    end
+end
+
+local function spawnBolt(boss, angleOffDeg)
+    local p = nearestPlayer(boss)
+    if not p then return end
+    local predicted = p.Position + p.Velocity * CFG.volleyLeadFrames
+    local dir = predicted - boss.Position
+    if dir:Length() < 1 then dir = Vector(1, 0) end
+    dir = dir:Normalized()
+    local a = math.rad(angleOffDeg or 0)
+    local ca, sa = math.cos(a), math.sin(a)
+    dir = Vector(dir.X * ca - dir.Y * sa, dir.X * sa + dir.Y * ca)
+    local bolt = Isaac.Spawn(EntityType.ENTITY_PROJECTILE, 0, 0,
+        boss.Position + HEAD_OFFSET, dir * CFG.volleySpeed, nil):ToProjectile()
+    if not bolt then
+        log("WARN: volley bolt spawn failed f=%d", frame())
+        return
+    end
+    bolt.CollisionDamage = CFG.volleyDamage
+    bolt.FallingSpeed = 0
+    bolt.FallingAccel = 0
+    bolt.Height = 0
+    bolt:SetColor(Color(0.45, 0.05, 0.05, 1, 0.1, 0, 0), -1, 3, false, false)
+    log("volley bolt f=%d spread=%+.1f speed=%d", frame(), angleOffDeg or 0, CFG.volleySpeed)
+end
+
+local function fireVolley(boss, spreadDeg)
+    local n = CFG.volleyBoltsPerVolley
+    for k = 1, n do
+        local off = 0
+        if n > 1 then off = ((k - 1) / (n - 1) - 0.5) * 2 * CFG.volleySpreadDeg end
+        spawnBolt(boss, (spreadDeg or 0) + off)
+    end
+end
+
+local function startVolley(boss)
+    local d = boss:GetData()
+    d.sweepState = "volley"
+    d.volleyTotal = CFG.volleyWindowFrames
+    d.sweepT = CFG.volleyWindowFrames
+    d.volleyFires = 0
+    d.frozenPos = Vector(boss.Position.X, boss.Position.Y)
+    log("volley start f=%d boltsPer=%d speed=%d lead=%d", frame(),
+        CFG.volleyBoltsPerVolley, CFG.volleySpeed, CFG.volleyLeadFrames)
+end
+
 local function sweepEnforce(npc)
     local d = npc:GetData()
     if not d.sweepState then return end
@@ -713,6 +790,17 @@ local function sweepEnforce(npc)
 end
 
 -- ============ 压制窗口内的其他原版攻击 ============
+
+-- 分档染色：普通 68.1.0 直写 spr.Color（AI 不染色，直写有效）；
+-- overlay 变体（68.1.1）由 renderChargeOverlay 的 tier 分支在 POST_RENDER 处理。
+local function applyTierTint(boss)
+    local d = boss:GetData()
+    if not d.hpTier or d.hpTier < 1 then return end
+    if d.sweepState == "charge" or d.sweepState == "burstCharge" then return end -- 蓄力脉冲优先
+    if d.useOverlay then return end
+    local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
+    boss:GetSprite().Color = Color(c[1], c[2], c[3], 1, c[4], c[5], c[6])
+end
 
 local function suppressWindowAttack(ent)
     local src = ent.SpawnerEntity
@@ -768,8 +856,34 @@ end
 -- ============ 每帧驱动（攻击调度） ============
 
 mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
+    -- 小眼骚扰的限时回收（只看 apoHarassBorn 标记，不区分变体）
+    local hd = npc:GetData()
+    if hd.apoHarassBorn and frame() - hd.apoHarassBorn > CFG.harassmentEyeLifeFrames then
+        npc:Remove()
+        return
+    end
     if npc.Type ~= BOSS_TYPE or npc.Variant ~= BODY_VARIANT then return end
     local d = npc:GetData()
+
+    -- 血量分档：66%/33% 换档 → 换色（POST_UPDATE 直写 / POST_RENDER overlay）+ 立刻安排一轮环爆
+    local frac = npc.HitPoints / npc.MaxHitPoints
+    local tier = (frac <= 0.33) and 2 or ((frac <= 0.66) and 1 or 0)
+    if tier > (d.hpTier or 0) then
+        log("tier up f=%d tier=%d (hp %.0f/%.0f)", frame(), tier, npc.HitPoints, npc.MaxHitPoints)
+        d.hpTier = tier
+        d.nextAttack = "burst"
+        if d.sweepState == nil then d.idleT = math.min(d.idleT or 1, 1) end
+    end
+
+    -- 小眼骚扰：独立计时（骚扰眼 SpawnerEntity=nil，不会被窗口压制误杀）
+    if CFG.harassmentEnabled then
+        if not d.harassT then d.harassT = CFG.harassmentIntervalFrames end
+        d.harassT = d.harassT - 1
+        if d.harassT <= 0 and nearestPlayer(npc) then
+            d.harassT = CFG.harassmentIntervalFrames
+            spawnHarassEyes(npc)
+        end
+    end
 
     if d.sweepState then
         if enforceFallback then
@@ -819,6 +933,23 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.burstSpawned = nil
                 resetBossColor(npc)
             end
+        elseif d.sweepState == "volley" then
+            d.sweepT = d.sweepT - 1
+            local elapsed = (d.volleyTotal or 0) - d.sweepT
+            if d.volleyFires == nil then d.volleyFires = 0 end
+            if d.volleyFires < 1 and elapsed >= CFG.volleyFireAt then
+                d.volleyFires = 1
+                fireVolley(npc, 0)
+            elseif d.volleyFires < 2 and elapsed >= CFG.volleyFireAt + CFG.volleySpacingFrames then
+                d.volleyFires = 2
+                fireVolley(npc, CFG.volleySpreadDeg)
+            end
+            if d.sweepT <= 0 then
+                log("window end f=%d anim=%s state=%s", frame(),
+                    tostring(npc:GetSprite():GetAnimation()), tostring(npc.State))
+                d.sweepState = nil
+                resetBossColor(npc)
+            end
         elseif d.sweepT <= 0 then
             d.sweepState = nil
             d.aimAxis = nil
@@ -840,12 +971,16 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.gateLogAt = nil
                 log("gate pass f=%d anim=%s state=%s vel=%.2f",
                     frame(), tostring(anim), tostring(state), npc.Velocity:Length())
-                if (d.nextAttack or "sweep") == "burst" and CFG.burstEnabled then
+                local want = d.nextAttack or "sweep"
+                if want == "burst" and CFG.burstEnabled then
                     startBurst(npc)
+                    d.nextAttack = CFG.volleyEnabled and "volley" or "sweep"
+                elseif want == "volley" and CFG.volleyEnabled then
+                    startVolley(npc)
                     d.nextAttack = "sweep"
                 else
                     startCharge(npc)
-                    d.nextAttack = CFG.burstEnabled and "burst" or "sweep"
+                    d.nextAttack = CFG.burstEnabled and "burst" or (CFG.volleyEnabled and "volley" or "sweep")
                 end
             else
                 -- 顺延一帧重试（不是重置整个间隔，否则会一直等不到窗口）
@@ -869,6 +1004,7 @@ if ModCallbacks.MC_POST_UPDATE then
             local boss = ent:ToNPC()
             if boss then
                 sweepEnforce(boss)
+                applyTierTint(boss)
                 if boss:GetData().sweepState then anyWindow = true end
             end
         end
@@ -1077,7 +1213,23 @@ local function renderChargeOverlay()
         local boss = ent:ToNPC()
         if boss then
             local d = boss:GetData()
-            if d.sweepState == "charge" and d.useOverlay then
+            if d.hpTier and d.hpTier >= 1 and d.useOverlay and d.sweepState ~= "charge" then
+                -- 血量分档染色（overlay 变体）：66% 暗红 / 33% 白热，蓄力期让位给脉冲
+                local spr = boss:GetSprite()
+                local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
+                local wp = boss.Position
+                local okOff, po = pcall(function() return boss.PositionOffset end)
+                if okOff and po then wp = wp + po end
+                local pos = Isaac.WorldToScreen(wp) + CFG.overlayScreenOffset
+                local saved = spr.Color
+                spr.Color = Color(c[1], c[2], c[3], 1, c[4], c[5], c[6])
+                local ok = pcall(function() spr:RenderLayer(0, pos) end)
+                spr.Color = saved
+                if not ok then
+                    overlayBroken = true
+                    log("ERROR: tier overlay RenderLayer failed -> tier tint disabled")
+                end
+            elseif d.sweepState == "charge" and d.useOverlay then
                 local spr = boss:GetSprite()
                 if not spr or type(spr.RenderLayer) ~= "function" then
                     overlayBroken = true
@@ -1113,7 +1265,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.4: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.5: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
