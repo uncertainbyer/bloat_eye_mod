@@ -130,12 +130,15 @@ local CFG = {
     burstEnabled         = true,   -- false = 永远用接力扫（回归 m1.2 行为）
     burstRingCount       = 3,      -- 每次环爆的圈数
     burstRingSpacing     = 20,     -- 相邻两圈出现间隔（帧）
-    burstRingLifeFrames  = 90,     -- 单圈寿命（90帧=3秒：半径 260 → 0 线性收缩）
+    burstRingLifeFrames  = 90,     -- 单圈寿命（90帧=3秒：半径 20 → 260 线性外扩）
     burstChargeFrames    = 30,     -- 张嘴预警时长（30帧=1秒）：先张嘴再放圈
     burstRingMinRadius   = 20,     -- 圈出生半径（从 boss 中心向外扩张的起点）
     burstRingMaxRadius   = 260,    -- 圈扩张终点（像素）
     burstRingGraceFrames = 10,     -- 生成后前 10 帧≈0.33秒无伤害（与扫掠同款规则）
     burstRingDamage      = 2,      -- 碰撞伤害（2 = 一整颗红心）
+    burstRingTint        = { 1, 0.20, 0.20, 1.00, 0.45, 0.05, 0.05 },
+                           -- m1.9：圈的颜色。THICK_RED+RING 原生渲染是 Maw 黑圈，
+                           -- 这里直写成硫磺火红（乘红 + 红光叠加）；绿变体被引擎染色盖住=保持绿圈
 
     aimHoldFrames         = 210,
     -- ---- 强制动画时间轴（anm2 实测：AttackAlt01 = 双臂外张+大张嘴的喷吐循环）----
@@ -169,12 +172,12 @@ local CFG = {
     gateBlockAnims        = { "jump" },          -- 小写子串匹配（Bloat 是 JumpUp / JumpDown）
     -- ---- 幻影矢轮射（v0.1.0-m1.5 第三攻击：穿墙弹幕 + 0.33 秒预判）----
     volleyEnabled        = true,   -- false = 轮换里跳过
-    volleyWindowFrames   = 30,     -- 站桩窗口（30帧=1秒）
-    volleyFireAt         = 10,     -- 窗口第几帧放第一轮（第二轮在 +volleySpacingFrames 后）
+    volleyWindowFrames   = 46,     -- 站桩窗口（46帧≈1.5秒：容纳三轮弹幕）
+    volleyFireAt         = 10,     -- 窗口第几帧放第一轮（第二/三轮各 +volleySpacingFrames）
     volleySpacingFrames  = 12,     -- 两轮间隔（帧）
-    volleyBoltsPerVolley = 2,      -- 每轮弹数（月领主同款 2 发）
-    volleySpreadDeg      = 8,      -- 双弹夹角
-    volleySpeed          = 9,      -- 弹速（px/帧；玩家 ≈6，弹更快但预判可躲）
+    volleyBoltsPerVolley = 4,      -- 每轮弹数（m1.9：2→4 扇形，威胁度+观感）
+    volleySpreadDeg      = 18,     -- 扇形半张角（4 弹分布在 ±27° 内）
+    volleySpeed          = 11,     -- 弹速（px/帧；玩家 ≈6，直瞄下靠走位躲）
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
@@ -722,8 +725,8 @@ local function fireVolley(boss, spreadDeg)
     params.FallingAccelModifier = 0
     params.FallingSpeedModifier = 0
     params.GridCollision = false            -- 穿墙（月领主弹幕同款）
-    params.Scale = 1.5
-    params.Color = Color(1, 0.15, 0.15, 1, 0.25, 0, 0)
+    params.Scale = 2.2
+    params.Color = Color(1, 0.10, 0.10, 1, 0.50, 0.05, 0.05)  -- m1.9：加红光叠加，弹更像火球
     params.Variant = CFG.volleyBoltVariant
     local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
     local n = CFG.volleyBoltsPerVolley
@@ -842,8 +845,10 @@ local function applyTierTint(boss)
 end
 
 local function suppressWindowAttack(ent)
-    if ent.Type == EntityType.ENTITY_PROJECTILE and ent.Variant == CFG.volleyBoltVariant then
-        return  -- 本 mod 的幻影矢（伤害/标记由 fireVolley 设置）
+    -- m1.9：豁免只认 isVolley 标记。原来按 Variant 豁免，但弹矢 variant 回 0 后与原版弹同形，
+    -- 按 variant 豁免会让 boss 窗口内的所有原版弹漏过压制
+    if ent.Type == EntityType.ENTITY_PROJECTILE and ent:GetData().isVolley then
+        return
     end
     local src = ent.SpawnerEntity
     if src and src:Exists() and src.Type == BOSS_TYPE and src.Variant == BODY_VARIANT
@@ -896,8 +901,29 @@ else
     log("WARN: MC_POST_PROJECTILE_UPDATE missing -> no bolt lifetime tracking")
 end
 
+-- m1.9：幻影矢 variant 0 与原版弹同形，压制豁免只能认 isVolley 标记。
+-- fireVolley 的 FindInRadius 补标发生在 FireProjectiles 返回之后，而 INIT 回调在其间先触发，
+-- 所以这里按"volley 窗口内 + 头部弹幕原点附近"即时打标并补伤害，防止自家弹被窗口压制误杀
+--（INIT 若在本构建不触发，则由 fireVolley 的 FindInRadius 补标兜底，两条路都闭环）。
+local function markVolleyBolt(proj)
+    local pd = proj:GetData()
+    if pd.isVolley then return end
+    local EPS = 40  -- 出生点容差（px）：INIT 帧弹最多走出约一个弹速的距离
+    for _, e in ipairs(Isaac.FindByType(BOSS_TYPE, BODY_VARIANT, -1)) do
+        local b = e:ToNPC()
+        if b and b:GetData().sweepState == "volley"
+           and (proj.Position - (b.Position + HEAD_OFFSET)):Length() <= EPS then
+            pd.isVolley = true
+            pd.age = 0
+            proj.CollisionDamage = CFG.volleyDamage
+            return
+        end
+    end
+end
+
 if ModCallbacks.MC_POST_PROJECTILE_INIT then
     mod:AddCallback(ModCallbacks.MC_POST_PROJECTILE_INIT, function(_, proj)
+        markVolleyBolt(proj)
         suppressWindowAttack(proj)
     end)
     log("suppress projectiles via POST_PROJECTILE_INIT")
@@ -1016,6 +1042,9 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
             elseif d.volleyFires < 2 and elapsed >= CFG.volleyFireAt + CFG.volleySpacingFrames then
                 d.volleyFires = 2
                 fireVolley(npc, CFG.volleySpreadDeg)
+            elseif d.volleyFires < 3 and elapsed >= CFG.volleyFireAt + CFG.volleySpacingFrames * 2 then
+                d.volleyFires = 3
+                fireVolley(npc, -CFG.volleySpreadDeg)  -- 三轮扇面 0/+18/-18 交错成弹幕带
             end
             if d.sweepT <= 0 then
                 log("window end f=%d anim=%s state=%s", frame(),
@@ -1183,6 +1212,10 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
         local t = math.min(d.age / CFG.burstRingLifeFrames, 1)
         laser.Radius = CFG.burstRingMinRadius + (CFG.burstRingMaxRadius - CFG.burstRingMinRadius) * t
         laser.CollisionDamage = (d.age > CFG.burstRingGraceFrames) and CFG.burstRingDamage or 0
+        -- m1.9：THICK_RED+RING 原生渲染就是 Maw 黑圈 → 逐帧直写硫磺火红（普通变体直写有效）；
+        -- 绿色变体的引擎染色优先级更高（写不进去）= 保持绿圈，绿 boss 绿圈故意保留
+        local rt = CFG.burstRingTint
+        laser:GetSprite().Color = Color(rt[1], rt[2], rt[3], rt[4], rt[5], rt[6], rt[7])
         if d.age == CFG.burstRingGraceFrames + 1 then
             log("burst ring damage on f=%d idx=%s (age=%d radius=%.0f)",
                 frame(), tostring(d.burstIdx), d.age, laser.Radius)
@@ -1379,7 +1412,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.8: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.9: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
