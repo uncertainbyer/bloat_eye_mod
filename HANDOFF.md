@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：**m1.8 已部署（d6041d3：修尸体卡蓄力动画 + 幻影矢直瞄），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：**m1.9 已部署（9d1a7d8：环爆改硫磺火红圈 + 幻影矢弹幕化），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.14）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.15）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.8（m1.7 重放 c01691d + 死亡释放修复/幻影矢直瞄 d6041d3）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.9（m1.7 重放 c01691d → 死亡释放/直瞄 d6041d3 → 火红环爆/弹幕化幻影矢 9d1a7d8）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.8 已部署**（配平 239/239、双闸门过、md5 `882afe0e`）；**待实测**；回退链 m1.7=`3dadcd34` / m1.6=`c62f3e17` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.9 已部署**（配平 243/243、双闸门过、md5 `2a8081c6`）；**待实测**；回退链 m1.8=`882afe0e` / m1.7=`3dadcd34` / m1.6=`c62f3e17` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,12 +32,15 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.8**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血（`blocked aim-laser damage`）、
+2. **实测 m1.9**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血（`blocked aim-laser damage`）、
    骚扰眼无敌且存活吐弹（census 存活 450 帧 + `blocked harass-eye dmg to boss`）、三攻击轮换、
-   **蓄力/开火/站桩任意窗口内杀死 boss → 尸体正常播 Death 动画**（日志 `window released ... why=boss dead`，
-   不再卡蓄力帧）、幻影矢直瞄当前位置（`volley start ... lead=0`，保持移动即可躲）。
-3. **幻影矢后续方向待用户拍板**（m1.8 按最佳判断取了"取消预判"最小改法）：扇形加密（每轮 2→3 发、
-   夹角 14°）、左右封位弹、迟滞追踪弹（需 POST_UPDATE 轮询转向——本构建 POST_PROJECTILE_UPDATE 不触发）。
+   **窗口内杀死 boss → 尸体正常播 Death 动画**（`window released ... why=boss dead`）、
+   **环爆圈观感**：68.1.0 = 硫磺火**红圈**、68.1.1 = 绿圈（引擎染的，保留）、
+   **幻影矢**：三轮 0/+18/-18 交错扇形（每轮 4 发大号红火弹，`volley fired ... bolts=4` ×3、
+   `volley start ... lead=0`）、直瞄下保持移动可躲。
+3. **幻影矢继续调**（m1.9 已按"威胁度不够+观感不好"做成弹幕化；仍不满意再动）：
+   密度（每轮 4→6 发/夹角）、弹速（11→13）、轮数（3→4）；迟滞追踪弹需 POST_UPDATE 轮询转向
+   （本构建 POST_PROJECTILE_UPDATE 不触发），要上再说。
 4. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
 ### 0.4 等用户拍板（两条）
@@ -48,13 +51,13 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 239/239 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 243/243 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 d6041d3 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 9d1a7d8 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `882afe0e`（1,390 行 LF）应与仓库一致。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m18.*`；不是 exe）。
+部署核对：游戏目录 apo main.lua md5 = `2a8081c6`（1,423 行 LF）应与仓库一致。语法闸门：python 包
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m19.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1060,6 +1063,32 @@ Death 动画每帧被覆盖；且状态机没有死亡出口，`sweepState` 永�
 **判据**：窗口内杀死 boss → 日志 `window released f=.. why=boss dead` 且尸体正常播 Death 动画；
 `volley start ... lead=0`；其余照 §0.3 第 2 条。
 **部署**：md5 `882afe0e`（1,390 行 LF）src==dst；git d6041d3。**Lua 需重启游戏生效。**
+
+### 10.15 m1.9：环爆黑圈改硫磺火红 + 幻影矢弹幕化 + 压制豁免改认标记（2026-10-31 深夜，待实测）
+
+**用户反馈两条**：①正常充血怪蓄力放的环是"黑环"，绿变体是自己的"绿硫磺火环"，要普通变体也发
+正常硫磺火环；②幻影矢威胁度不够、观感不好。
+
+**① 黑环根因**：不是染色——`spawnBurstRing` 没设任何颜色，THICK_RED + RING subtype 原生渲染
+就是 Maw 黑圈那套贴图（眼睛 mod 发的原版黑圈是同一个东西）；绿变体是引擎 colorize 染绿才成了
+"绿硫磺火环"。**修法**：`CFG.burstRingTint = {1, 0.20, 0.20, 1, 0.45, 0.05, 0.05}`（乘红 + 红光
+叠加——黑贴图靠加法偏移提亮成火红），在 POST_LASER_UPDATE ②′ 驱动分支**逐帧直写**
+`GetSprite().Color`（普通 68.1.0 直写有效是已证结论）。绿变体引擎染色优先级更高、写不进去
+= **保持绿圈**（绿 boss 绿圈，用户接受，保留）。
+
+**② 幻影矢**（保留直瞄 lead=0，威胁走密度/速度/体积）：
+- 每轮 2→**4** 发扇形（`volleySpreadDeg` 8→18，弹分布 ±27°）；三轮 **0/+18/-18°** 交错成弹幕带
+  （窗口 30→**46** 帧容纳第三轮）；弹速 9→**11**；`Scale` 1.5→**2.2**；颜色加红光叠加
+  `Color(1,0.10,0.10,1,0.50,0.05,0.05)`（大号红火弹）。
+- **连带修正（m1.7 引入的隐患）**：压制豁免原按 `Variant == volleyBoltVariant` 放行，variant 回 0 后
+  与原版弹同形 → 窗口内所有原版弹都会漏过压制。改认 **isVolley 标记** + 新增 `markVolleyBolt()`：
+  PROJECTILE_INIT 时按"volley 窗口内 + 头部弹幕原点 40px 内"即时打标并补伤害（INIT 若不触发，
+  fireVolley 的 FindInRadius 补标兜底；两条路都闭环，伤害设置互斥靠 isVolley 先判）。
+- 顺手修 `burstRingLifeFrames` 过时注释（"收缩"→"外扩"）；CFG 64 键（+burstRingTint）。
+
+**判据**：68.1.0 环爆 = 红圈、68.1.1 = 绿圈；`volley fired ... bolts=4` ×3/窗口；
+零 `unsuppressed laser`（若有原版弹泄漏此行会响）。其余照 §0.3 第 2 条。
+**部署**：md5 `2a8081c6`（1,423 行 LF）src==dst；git 9d1a7d8。**Lua 需重启游戏生效。**
 
 （2026-10-31，与 mod 代码无关但会影响下一轮排障）
 
