@@ -175,7 +175,7 @@ local CFG = {
     volleyBoltsPerVolley = 2,      -- 每轮弹数（月领主同款 2 发）
     volleySpreadDeg      = 8,      -- 双弹夹角
     volleySpeed          = 9,      -- 弹速（px/帧；玩家 ≈6，弹更快但预判可躲）
-    volleyLeadFrames     = 10,     -- 预判提前量（10帧≈0.33秒，月领主同款）
+    volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
 
@@ -757,9 +757,32 @@ local function startVolley(boss)
         CFG.volleyBoltsPerVolley, CFG.volleySpeed, CFG.volleyLeadFrames)
 end
 
+-- 窗口状态总清（死亡释放用）：清状态数据 + 恢复颜色。
+-- 预警线不 Remove（与各窗口结束路径一致，让它按 Timeout 自然过期）；
+-- 释放后引擎会逐帧恢复预警线默认伤害，但 TAKE_DMG 拦截在结算点兜底，不会漏伤。
+local function clearWindowState(npc, why)
+    local d = npc:GetData()
+    log("window released f=%d why=%s state=%s", frame(), why, tostring(d.sweepState))
+    d.sweepState = nil
+    d.sweepT = nil
+    d.burstT = nil
+    d.burstTotal = nil
+    d.burstSpawned = nil
+    d.aimAxis = nil
+    d.aimSpecs = nil
+    d.aimLasers = nil
+    d.frozenPos = nil
+    resetBossColor(npc)
+end
+
 local function sweepEnforce(npc)
     local d = npc:GetData()
     if not d.sweepState then return end
+    -- boss 在窗口内死亡 → 立即释放：下面的每帧 Play 会覆盖 Death 动画（尸体永远卡蓄力帧的根因）
+    if npc:IsDead() then
+        clearWindowState(npc, "boss dead")
+        return
+    end
     if d.frozenPos then
         npc.Position = d.frozenPos
     end
@@ -905,6 +928,15 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
     end
     if npc.Type ~= BOSS_TYPE or npc.Variant ~= BODY_VARIANT then return end
     local d = npc:GetData()
+
+    -- boss 死亡/尸体：立即释放窗口并跳过全部 AI 侧逻辑
+    --（不然尸体继续走状态机：窗口内死亡仍会推进开火/放弹，空闲计时还会给尸体再开窗）
+    if npc:IsDead() then
+        if d.sweepState then
+            clearWindowState(npc, "boss dead (npc-update)")
+        end
+        return
+    end
 
     -- 血量分档：66%/33% 换档 → 换色（POST_UPDATE 直写 / POST_RENDER overlay）+ 立刻安排一轮环爆
     local frac = npc.HitPoints / npc.MaxHitPoints
@@ -1295,7 +1327,7 @@ local function renderChargeOverlay()
         local boss = ent:ToNPC()
         if boss then
             local d = boss:GetData()
-            if d.hpTier and d.hpTier >= 1 and d.useOverlay and d.sweepState ~= "charge" then
+            if not boss:IsDead() and d.hpTier and d.hpTier >= 1 and d.useOverlay and d.sweepState ~= "charge" then
                 -- 血量分档染色（overlay 变体）：66% 暗红 / 33% 白热，蓄力期让位给脉冲
                 local spr = boss:GetSprite()
                 local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
@@ -1311,7 +1343,7 @@ local function renderChargeOverlay()
                     overlayBroken = true
                     log("ERROR: tier overlay RenderLayer failed -> tier tint disabled")
                 end
-            elseif d.sweepState == "charge" and d.useOverlay then
+            elseif not boss:IsDead() and d.sweepState == "charge" and d.useOverlay then
                 local spr = boss:GetSprite()
                 if not spr or type(spr.RenderLayer) ~= "function" then
                     overlayBroken = true
@@ -1347,7 +1379,7 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.7: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.8: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
