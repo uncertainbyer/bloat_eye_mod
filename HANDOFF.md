@@ -32,6 +32,14 @@ m1.2 覆盖、找不回来了——**今后每个里程碑随做随提交，别�
 ### 0.3 下一轮该做的事（按优先级）
 
 1. ~~普通 68.1.0 回归~~ **✅ 已通过**（2026-10-31 日志：3 窗口全流程成套，direct-spr.Color 路径正确，零泄漏零报错）。
+1.5. **⚠ m1.3 首验失败 → m1.3a 修复待复测（2026-10-31 14:30 前后那轮）**：3 次 burst 窗口全部"开局零圈"，
+   boss 卡死在 burst 状态只能杀掉重开。**根因（高置信）= `LaserSubType` 枚举在本构建为 nil**
+（本构建已知坑：SlotVariant/CARD_BLANK_RUNE 同款；眼睛 mod 一直有 `(LaserSubType and ...) or 3` 防呆所以没踩），
+裸用枚举 → spawnBurstRing 第一帧抛 index nil → while 循环每帧中断 → 一圈不出、window end 走不到。
+⚠ 该轮日志已被后续重启覆盖、未快照——m1.3a（md5 `5aa69798…`，loaded 串 v0.1.0-m1.3a）已部署待复测；
+复测时若仍零圈，测完立刻 `python tools/save_log.py` 并把 `Error in "PostNPCUpdate"` 行发我。
+**预警线伤害**：该轮 `blocked aim-laser damage` 计数 = 0（拦截钩子在位但零触发）——若复测时贴红线仍掉血，
+把当时的掉血时机（蓄力期？开火期？）记下来一起给我；若贴线不掉血则 m1.2 的拦截仍有效、只是上轮没贴到。
 2. **向心环爆首验（m1.3 新增，下一轮重点）**：`gate pass ... attack=burst` → `burst start` → 3×`burst ring spawn`（逐个出现，间隔 20 帧）
    → 圈从 260 向心收缩、`burst ring damage on`（age=11）→ `window end ... rings=3`；攻击与接力扫轮换出场
    （gate pass 行新增 `attack=` 字段）。68.1.1 的圈会被染绿=有意保留。数值都在 `CFG.burst*`。
