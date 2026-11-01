@@ -93,6 +93,10 @@ local CFG = {
     dualFormEnabled       = true,   -- Peep(68.0) 序章 → 换体 Bloat(68.1)；false = 只出 Bloat（现状）
     peepFormHp            = 3500,   -- Peep 序章血量（PLAN §四·补 决策 ②：3.5k）
     formEyeFrames         = 45,     -- 换体演出：眼睛弹出后在场的帧数（45帧=1.5秒）
+    eyeShooterEnabled     = true,   -- m1.26：Peep 召唤眼（68.10.x）会朝玩家吐泪弹
+    eyeShooterInterval    = 90,     -- m1.26：每只眼的射击间隔（90帧=3秒）
+    eyeShooterSpeed       = 7,      -- m1.26：泪弹速度（px/帧）
+    eyeShooterDamage      = 2,      -- m1.26：泪弹伤害
     -- ---- 攻击节奏 ----
     attackIdleFrames      = 240,    -- 攻击间隔（240帧=8秒，从上一次窗口结束起算）
                                     -- ⚠ M1 校准期预计压到 150（5秒），先保守取 240 便于观察
@@ -1151,6 +1155,17 @@ mod:AddCallback(ModCallbacks.MC_POST_NPC_INIT, function(_, npc)
         applyHealth(npc)
         return
     end
+    -- m1.26：Peep 形态召唤的眼睛（68.10.x，降血阈值弹出）→ 武装为吐泪射手
+    if npc.Variant == 10 then
+        if CFG.eyeShooterEnabled then
+            local src = npc.SpawnerEntity
+            if src and src:Exists() and src:GetData().apoPeepForm then
+                npc:GetData().apoEyeShooter = true
+                log("eye shooter armed f=%d type=%s", frame(), entDesc(npc))
+            end
+        end
+        return
+    end
     if npc.Variant ~= EYE_VARIANT then return end
     local src = npc.SpawnerEntity
     if src and src:Exists() and src.Type == BOSS_TYPE and src.Variant == BODY_VARIANT
@@ -1267,6 +1282,30 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
         if age == 30 or age == 150 or age == 330 then
             log("harass eye alive age=%d pos=(%.0f,%.0f) hp=%.0f",
                 age, npc.Position.X, npc.Position.Y, npc.HitPoints)
+        end
+    end
+    -- m1.26：Peep 召唤眼吐泪（对最近玩家直射；弹的 Spawner=眼，不受 boss 窗口压制）
+    if CFG.eyeShooterEnabled and npc.Type == BOSS_TYPE and npc.Variant == 10
+       and npc:GetData().apoEyeShooter then
+        local sd = npc:GetData()
+        sd.eyeShootT = (sd.eyeShootT or CFG.eyeShooterInterval) - 1
+        if sd.eyeShootT <= 0 then
+            sd.eyeShootT = CFG.eyeShooterInterval
+            local p = nearestPlayer(npc)
+            if p then
+                local params = ProjectileParams()
+                params.VelocityMulti = 1
+                params.Scale = 1.5
+                params.GridCollision = false
+                params.Variant = CFG.volleyBoltVariant
+                params.Color = Color(0.5, 0.9, 0.4, 1, 0, 0, 0)  -- 吐根酊绿（用户参考色）
+                local dir = p.Position - npc.Position
+                if dir:Length() < 1 then dir = Vector(1, 0) end
+                dir = dir:Normalized()
+                local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
+                npc:FireProjectiles(npc.Position, dir * CFG.eyeShooterSpeed, mode, params)
+                log("eye shooter fire f=%d type=%s", frame(), entDesc(npc))
+            end
         end
     end
     if npc.Type ~= BOSS_TYPE or npc.Variant ~= BODY_VARIANT then return end
@@ -1507,6 +1546,9 @@ local function spawnBloatForm(pos)
     return bloat
 end
 
+-- m1.26：换体演出状态（与眼睛存亡解耦——m1.25 实测眼睛被玩家打死后换体永久卡死）
+local formSwap = nil  -- { deadline=, pos= }
+
 if ModCallbacks.MC_POST_UPDATE then
     enforceFallback = false
     mod:AddCallback(ModCallbacks.MC_POST_UPDATE, function(_)
@@ -1519,7 +1561,8 @@ if ModCallbacks.MC_POST_UPDATE then
                 if boss:GetData().sweepState then anyWindow = true end
             end
         end
-        -- m1.25：M1.5 换体序列——Peep(68.0) 被致死拦截 → 眼睛弹出+屏震 → formEyeFrames 后 Bloat 登场
+        -- m1.26：M1.5 换体序列——Peep 被致死拦截 → 眼睛弹出+屏震 → formEyeFrames 后 Bloat 登场
+        --（计时与眼睛存亡解耦：眼睛被击杀/移除也按时换体，防软锁）
         for _, ent in ipairs(Isaac.FindByType(BOSS_TYPE, PEEP_VARIANT, -1)) do
             local peep = ent:ToNPC()
             local pd = peep and peep:GetData()
@@ -1531,24 +1574,30 @@ if ModCallbacks.MC_POST_UPDATE then
                 peep:Remove()
                 if eye then
                     eye:AddEntityFlags(FLAG_INVULN)
-                    eye:GetData().apoFormEye = frame()
+                    pcall(function()
+                        -- 兜底不可杀：FLAG 数值本构建未验证，血量接管必定有效
+                        eye.MaxHitPoints = 50000
+                        eye.HitPoints = 50000
+                    end)
+                    eye:GetData().apoFormEye = true
                     log("form transition start f=%d eye spawned", frame())
                 else
-                    -- 眼睛生成失败 → 立即换体（防空门软锁）
                     log("WARN: form eye spawn failed f=%d -> direct swap", frame())
-                    spawnBloatForm(pos)
                 end
+                formSwap = { deadline = frame() + CFG.formEyeFrames, pos = pos }
             end
         end
-        for _, ent in ipairs(Isaac.FindByType(BOSS_TYPE, EYE_VARIANT, -1)) do
-            local eye = ent:ToNPC()
-            local ed = eye and eye:GetData()
-            if eye and ed and ed.apoFormEye
-               and frame() - ed.apoFormEye >= CFG.formEyeFrames then
-                local pos = eye.Position
-                eye:Remove()
-                spawnBloatForm(pos)
+        if formSwap and frame() >= formSwap.deadline then
+            local pos = formSwap.pos
+            for _, ent in ipairs(Isaac.FindByType(BOSS_TYPE, EYE_VARIANT, -1)) do
+                local eye = ent:ToNPC()
+                if eye and eye:GetData().apoFormEye then
+                    pos = eye.Position   -- 眼睛还活着则以它的当前位置登场
+                    eye:Remove()
+                end
             end
+            spawnBloatForm(pos)
+            formSwap = nil
         end
         -- m1.5c 普查：环爆圈（isVolley）与骚扰眼（harassment 类型）存活普查（每 15 帧，仅有存活时记录）
         if frame() % 15 == 0 then
@@ -1898,7 +1947,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.25: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.26: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
