@@ -1084,30 +1084,30 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
         return
     end
 
-    -- 落地震波（m1.14 修时机）：m1.13 按"state 7 结束"判定实测偏晚——JumpDown 动画 67 帧，
-    -- 触地压扁在落地帧（jumpLandFrame，0-based），之后还有 ~38 帧摇晃 AI 才退 state 7。
-    -- 改为"动画帧到达落地帧"触发；整跳没等到落地帧时回退 state 7 结束补发（比漏发好）。
+    -- 落地震波（m1.15 再修时机）：m1.14 的 fr >= threshold 是**电平**判定——JumpDown 收尾后帧
+    -- 停在 67，起跳瞬间动画名若还没切走，条件恒真 → 实测"刚起跳就放环"。改为**边沿**判定：
+    -- 只在 JumpDown 动画的帧"跨过"落地帧（jumpLandFrame）那一拍触发；动画切走即重置跟踪。
+    local okAnim, animName = pcall(function() return npc:GetSprite():GetAnimation() end)
     local landedNow = false
-    if npc.State == 7 or npc:GetSprite():GetAnimation() == "JumpDown" then
+    if okAnim and animName == "JumpDown" then
         local okF, fr = pcall(function() return npc:GetSprite():GetFrame() end)
-        if okF and fr >= CFG.jumpLandFrame then
-            landedNow = true
+        if okF then
+            if not d.jumpDownTracking then
+                d.jumpDownTracking = true
+            elseif (d.jumpDownPrevFrame or 0) < CFG.jumpLandFrame
+               and fr >= CFG.jumpLandFrame then
+                landedNow = true
+            end
+            d.jumpDownPrevFrame = fr
         end
-    elseif d.apoPrevState == 7 and npc.State ~= 6 and not d.jumpShockFired then
-        landedNow = true
+    else
+        d.jumpDownTracking = nil
     end
-    if npc.State ~= 7 and npc:GetSprite():GetAnimation() ~= "JumpDown" then
-        d.jumpShockFired = nil  -- 跳跃彻底结束 → 重新武装（落地帧之后每帧 landedNow 都为真，靠它只发一次）
-    end
-    if CFG.jumpShockEnabled and d.sweepState == nil and landedNow
-       and not d.jumpShockFired and nearestPlayer(npc) then
-        d.jumpShockFired = true
+    if CFG.jumpShockEnabled and d.sweepState == nil and landedNow and nearestPlayer(npc) then
         d.jumpShockLeft = CFG.jumpShockRings
         d.jumpShockT = 0
-        log("jump shock trigger f=%d state=%d landedBy=%s", frame(), npc.State,
-            tostring(npc.State == 7))
+        log("jump shock trigger f=%d frame=%d", frame(), d.jumpDownPrevFrame or -1)
     end
-    d.apoPrevState = npc.State
     if (d.jumpShockLeft or 0) > 0 then
         local st = d.jumpShockT or 0
         if st <= 0 then
@@ -1623,7 +1623,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.14: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.15: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
