@@ -136,9 +136,9 @@ local CFG = {
     burstRingMaxRadius   = 260,    -- 圈扩张终点（像素）
     burstRingGraceFrames = 10,     -- 生成后前 10 帧≈0.33秒无伤害（与扫掠同款规则）
     burstRingDamage      = 2,      -- 碰撞伤害（2 = 一整颗红心）
-    burstRingTint        = { 1, 0.20, 0.20, 1.00, 0.45, 0.05, 0.05 },
-                           -- m1.9：圈的颜色。THICK_RED+RING 原生渲染是 Maw 黑圈，
-                           -- 这里直写成硫磺火红（乘红 + 红光叠加）；绿变体被引擎染色盖住=保持绿圈
+    burstRingTint        = { 1, 0.10, 0.10, 1.00, 0.25, 0, 0 },
+                           -- m1.10：圈的颜色（血红）。THICK_RED+RING 原生渲染是 Maw 黑圈，
+                           -- 直写成血红（乘红 + 少量红光叠加）；绿变体被引擎染色盖住=保持绿圈
 
     aimHoldFrames         = 210,
     -- ---- 强制动画时间轴（anm2 实测：AttackAlt01 = 双臂外张+大张嘴的喷吐循环）----
@@ -181,6 +181,8 @@ local CFG = {
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
+    volleyBoltColor       = { 1, 0.10, 0.10, 1, 0.50, 0.05, 0.05 },    -- 普通 68.1.0：硫磺火红
+    volleyBoltColorTinted = { 0.30, 1, 0.30, 1, 0.05, 0.45, 0.05 },    -- 68.1.1：跟随绿 boss（绿硫磺火）
 
     -- ---- 68.11 小眼骚扰 ----
     harassmentEnabled        = true,
@@ -342,6 +344,15 @@ end
 local function bossInWindow(laser)
     local owner = bossOwner(laser)
     return owner ~= nil and owner:GetData().sweepState ~= nil
+end
+
+-- m1.10：骚扰眼名下的激光（Parent/Spawner=骚扰眼）是友军火力，"窗口内漏压制"诊断要豁免
+local function laserOwnedByHarass(l)
+    for _, key in ipairs({ "Parent", "SpawnerEntity" }) do
+        local s = l[key]
+        if s and s.Type == CFG.harassmentEyeType then return true end
+    end
+    return false
 end
 
 -- 日志用：把实体描述成 "68.1.0" / "nil"
@@ -696,20 +707,34 @@ end
 --   动画每帧 Play(reset)+SetFrame —— 不跟 AI 抢动画状态，AI 插手也改不了帧
 -- ============ 小眼骚扰 / 幻影矢轮射（v0.1.0-m1.5） ============
 
+-- ⚠ 本构建 EntityFlag.FLAG_INVULNERABLE 缺失（nil，m1.9 日志 3 条 AddEntityFlags 报错）：
+--   按官方文档值 1<<34 兜底 + pcall 护栏；标记/HP/日志全部放在无敌**之前**——
+--   上次报错抛在标记之前，小眼没标记=不回收、不跟踪、弹幕不受阵营隔离（连锁问题）
+local FLAG_INVULN = (EntityFlag and EntityFlag.FLAG_INVULNERABLE) or 17179869184
 local function spawnHarassEyes(boss)
     for k = 1, CFG.harassmentCount do
         local off = Vector((k == 1) and -120 or 120, -40)
         local eye = Isaac.Spawn(CFG.harassmentEyeType, CFG.harassmentEyeVariant, 0,
             boss.Position + off, Vector.Zero, nil)
         local ed = eye:GetData()
-        eye:AddEntityFlags(EntityFlag.FLAG_INVULNERABLE)  -- 免疫 boss 硫磺火/玩家 tear
         ed.apoHarassBorn = frame()
         if eye.HitPoints < CFG.harassmentEyeHpFloor then
             eye.MaxHitPoints = CFG.harassmentEyeHpFloor
             eye.HitPoints = CFG.harassmentEyeHpFloor
         end
-        log("harass eye spawn f=%d idx=%d type=%s hp=%.0f", frame(), k, entDesc(eye), eye.HitPoints)
+        local okInv, invErr = pcall(function() eye:AddEntityFlags(FLAG_INVULN) end)
+        log("harass eye spawn f=%d idx=%d type=%s hp=%.0f invuln=%s", frame(), k,
+            entDesc(eye), eye.HitPoints, okInv and "yes" or ("FAIL " .. tostring(invErr)))
     end
+end
+
+-- 引擎染色变体判定（champion / boss color / 非 0 SubType）：染色在渲染管线里，直写 spr.Color 无效。
+-- startCharge 有自己的内联判定（champIdx/bossIdx 要进 charge start 日志），这里给 fireVolley 用
+local function bossEngineTinted(boss)
+    local isChamp = false
+    if boss.IsChampion then isChamp = boss:IsChampion() end
+    local okIdx, bIdx = pcall(function() return boss:GetBossColorIdx() end)
+    return isChamp or ((okIdx and bIdx) or -1) >= 0 or ((boss.SubType or 0) ~= 0)
 end
 
 local function fireVolley(boss, spreadDeg)
@@ -726,7 +751,9 @@ local function fireVolley(boss, spreadDeg)
     params.FallingSpeedModifier = 0
     params.GridCollision = false            -- 穿墙（月领主弹幕同款）
     params.Scale = 2.2
-    params.Color = Color(1, 0.10, 0.10, 1, 0.50, 0.05, 0.05)  -- m1.9：加红光叠加，弹更像火球
+    -- m1.10：弹幕跟随 boss 颜色——普通出硫磺火红弹，绿变体出绿弹（与绿环同思路：引擎管的变体我们直写）
+    local vc = bossEngineTinted(boss) and CFG.volleyBoltColorTinted or CFG.volleyBoltColor
+    params.Color = Color(vc[1], vc[2], vc[3], vc[4], vc[5], vc[6], vc[7])
     params.Variant = CFG.volleyBoltVariant
     local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
     local n = CFG.volleyBoltsPerVolley
@@ -756,8 +783,9 @@ local function startVolley(boss)
     d.sweepT = CFG.volleyWindowFrames
     d.volleyFires = 0
     d.frozenPos = Vector(boss.Position.X, boss.Position.Y)
-    log("volley start f=%d boltsPer=%d speed=%d lead=%d", frame(),
-        CFG.volleyBoltsPerVolley, CFG.volleySpeed, CFG.volleyLeadFrames)
+    log("volley start f=%d boltsPer=%d speed=%d lead=%d tinted=%s", frame(),
+        CFG.volleyBoltsPerVolley, CFG.volleySpeed, CFG.volleyLeadFrames,
+        tostring(bossEngineTinted(boss)))
 end
 
 -- 窗口状态总清（死亡释放用）：清状态数据 + 恢复颜色。
@@ -1160,8 +1188,9 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
             return
         end
         -- 兜底诊断：窗口开着却有"有伤害的激光"没被压制 → 说明归属判定还有漏洞
-        if CFG.logSuppressedLasers and not d.missLog and not d.isEyeRing and not d.isBurstRing
-           and (laser.CollisionDamage or 0) > 0 then
+    if CFG.logSuppressedLasers and not d.missLog and not d.isEyeRing and not d.isBurstRing
+       and not laserOwnedByHarass(laser)
+       and (laser.CollisionDamage or 0) > 0 then
             for _, e in ipairs(Isaac.FindByType(BOSS_TYPE, BODY_VARIANT, -1)) do
                 local b = e:ToNPC()
                 if b and b:GetData().sweepState then
@@ -1412,7 +1441,16 @@ else
     log("WARN: MC_POST_RENDER missing -> aim line drawn by laser entity only, charge pulse unavailable")
 end
 
-log("loaded (v0.1.0-m1.9: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+-- 诊断：本构建 EntityFlag 子集核实（FLAG_INVULNERABLE 缺失坑，兜底值见 spawnHarassEyes 上方）
+if EntityFlag then
+    for k, v in pairs(EntityFlag) do
+        if string.find(k, "INVUL") then log("EntityFlag.%s = %s", k, tostring(v)) end
+    end
+else
+    log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
+end
+
+log("loaded (v0.1.0-m1.10: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
