@@ -199,9 +199,10 @@ local CFG = {
     volleySpeed          = 11,     -- 弹速（px/帧；玩家 ≈6，直瞄下靠走位躲）
     volleyRingCount      = 18,     -- m1.17：收尾全向环弹数（>0 启用；均分 360°+随机相位）
     volleyRingSpeed      = 5.5,    -- m1.18：环弹速度（fan 弹的一半；5.5 < 玩家 6px/帧，径向可跑赢）
-    volleyRingVariant    = 1,      -- m1.19：环弹实体（1=榴弹，会爆炸的那个；泪弹=0）
-    volleyRingFuseFrames = 60,     -- m1.19：榴弹引信（帧）——射程 = ringSpeed × 引信 ≈ 330px，要更远加帧
-    volleyRingBoomDamage = 2,      -- m1.19：爆炸伤害（2=一整颗红心，爆炸半径=原版炸弹）
+    volleyRingColor      = { 0.5, 0.9, 0.4, 1, 0, 0, 0 },
+                           -- m1.20：环弹颜色（用户指定吐根酊绿，对齐绿 boss 原版爆炸泪）
+    volleyRingLobUp      = -12,    -- m1.20：环弹上抛初速（Z 轴；配下落加速度成抛物线，落地即炸）
+    volleyRingLobAccel   = 0.4,    -- m1.20：环弹下落加速度（飞行 ≈ 2×|LobUp|/Accel = 60 帧 ≈ 330px）
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
@@ -900,6 +901,10 @@ local function bossEngineTinted(boss)
     return isChamp or ((okIdx and bIdx) or -1) >= 0 or ((boss.SubType or 0) ~= 0)
 end
 
+-- ⚠ 本构建枚举缺失坑（同 LaserSubType.RING 先例）：TearFlags.TEAR_EXPLOSIVE 兜底 1<<12
+--（吐根酊爆炸泪：泪弹落地/消亡时引擎自带引爆，无需自管引信）
+local TEARFLAG_EXPLOSIVE = (TearFlags and TearFlags.TEAR_EXPLOSIVE) or 4096
+
 local function fireVolley(boss, spreadDeg, ringCount)
     local p = nearestPlayer(boss)
     if not p then return end
@@ -922,8 +927,14 @@ local function fireVolley(boss, spreadDeg, ringCount)
     local n = ringCount or CFG.volleyBoltsPerVolley
     local speed = ringCount and CFG.volleyRingSpeed or CFG.volleySpeed
     if ringCount then
-        -- m1.19：环弹改榴弹（会爆炸），覆盖前面的 Variant 设置
-        params.Variant = CFG.volleyRingVariant
+        -- m1.20：环弹=吐根酊式爆炸泪弹（TEAR_EXPLOSIVE，引擎自带落地引爆）——
+        -- 绿 boss 原版同款攻击形态；抛物线射程由 LobUp/LobAccel 决定，颜色用指定的吐根酊绿
+        params.TearFlags = TEARFLAG_EXPLOSIVE
+        params.Color = Color(CFG.volleyRingColor[1], CFG.volleyRingColor[2], CFG.volleyRingColor[3],
+                             CFG.volleyRingColor[4], CFG.volleyRingColor[5], CFG.volleyRingColor[6],
+                             CFG.volleyRingColor[7])
+        params.FallingSpeedModifier = CFG.volleyRingLobUp
+        params.FallingAccelModifier = CFG.volleyRingLobAccel
     end
     -- m1.17：ringCount 时为全向环形弹——绝对角度均分 360°（不随弹道轴旋转），随机相位防背板
     local ringPhase = math.random(0, 359)
@@ -942,23 +953,11 @@ local function fireVolley(boss, spreadDeg, ringCount)
         boss:FireProjectiles(origin, Vector(vx, vy) * speed, mode, params)
     end
     -- 生成后立刻补伤害/标记（ProjectileParams 无 Damage 字段）
-    -- m1.19：环模式发榴弹——触碰伤害归零（伤害走引爆），打引信标记，POST_UPDATE 轮询到点引爆
     for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
         local pr = ent:ToProjectile()
-        if pr and not pr:GetData().isVolley then
-            if pr.Variant == CFG.volleyBoltVariant then
-                pr.CollisionDamage = CFG.volleyDamage
-                pr:GetData().isVolley = true
-            elseif ringCount and pr.Variant == CFG.volleyRingVariant then
-                local gd = pr:GetData()
-                gd.isVolley = true
-                gd.isRingGrenade = true
-                gd.fuseAge = 0
-                gd.ringFuse = CFG.volleyRingFuseFrames
-                gd.ringBoomDmg = CFG.volleyRingBoomDamage
-                gd.ringOwner = boss
-                pr.CollisionDamage = 0
-            end
+        if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isVolley then
+            pr.CollisionDamage = CFG.volleyDamage
+            pr:GetData().isVolley = true
         end
     end
     if ringCount then
@@ -1166,17 +1165,7 @@ local function markVolleyBolt(proj)
            and (proj.Position - (b.Position + HEAD_OFFSET)):Length() <= EPS then
             pd.isVolley = true
             pd.age = 0
-            pd.ringOwner = b
-            if proj.Variant == CFG.volleyRingVariant then
-                -- m1.19：榴弹——触碰无伤（伤害走引爆），补引信标记
-                pd.isRingGrenade = true
-                pd.fuseAge = 0
-                pd.ringFuse = CFG.volleyRingFuseFrames
-                pd.ringBoomDmg = CFG.volleyRingBoomDamage
-                proj.CollisionDamage = 0
-            else
-                proj.CollisionDamage = CFG.volleyDamage
-            end
+            proj.CollisionDamage = CFG.volleyDamage
             return
         end
     end
@@ -1465,24 +1454,6 @@ if ModCallbacks.MC_POST_UPDATE then
             end
             if nb > 0 or ne > 0 then
                 log("census f=%d volleyBolts=%d harassEyes=%d", frame(), nb, ne)
-            end
-        end
-        -- m1.19：榴弹引信轮询（POST_PROJECTILE_UPDATE 本构建不触发，走 census 同款轮询）——
-        -- 到点原地引爆（Isaac.Explode）并移除弹体；引擎若自带引爆行为，弹体先没则本轮自然跳过
-        for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_PROJECTILE,
-                                              CFG.volleyRingVariant, -1)) do
-            local gd = ent:GetData()
-            if gd.isRingGrenade then
-                gd.fuseAge = (gd.fuseAge or 0) + 1
-                if gd.fuseAge >= (gd.ringFuse or CFG.volleyRingFuseFrames) then
-                    local okBoom = pcall(function()
-                        Isaac.Explode(ent.Position, gd.ringOwner,
-                                      gd.ringBoomDmg or CFG.volleyRingBoomDamage)
-                    end)
-                    log("ring boom f=%d age=%d ok=%s pos=(%.0f,%.0f)", frame(), gd.fuseAge,
-                        tostring(okBoom), ent.Position.X, ent.Position.Y)
-                    ent:Remove()
-                end
             end
         end
         -- 渲染前最后一道清扫：把本帧晚生成的 boss 激光也清掉（否则会闪 1~2 帧）
@@ -1807,7 +1778,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.19: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.20: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
