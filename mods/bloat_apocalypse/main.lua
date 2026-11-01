@@ -914,8 +914,9 @@ local function bossEngineTinted(boss)
     return isChamp or ((okIdx and bIdx) or -1) >= 0 or ((boss.SubType or 0) ~= 0)
 end
 
--- ⚠ 本构建枚举缺失坑（同 LaserSubType.RING 先例）：TearFlags.TEAR_EXPLOSIVE 兜底 1<<12
---（吐根酊爆炸泪：泪弹落地/消亡时引擎自带引爆，无需自管引信）
+-- ⚠ 本构建枚举缺失坑（同 LaserSubType.RING 先例）：TearFlags.TEAR_EXPLOSIVE 兜底 1<<12。
+-- m1.27：TEAR_EXPLOSIVE 路线已废弃——ProjectileParams 无该成员、EntityTear 打上后引擎对
+-- 敌对泪弹也不执行落地爆炸（实测），爆炸改走自管引爆（POST_PROJECTILE_UPDATE 轮询）
 local TEARFLAG_EXPLOSIVE = (TearFlags and TearFlags.TEAR_EXPLOSIVE) or 4096
 
 local function fireVolley(boss, spreadDeg, ringCount)
@@ -981,12 +982,8 @@ local function fireVolley(boss, spreadDeg, ringCount)
                 pd.isRingBoom = true
                 pd.ringOwner = boss
                 pd.ringBoomDmg = CFG.volleyRingBoomDamage
-                local okFlag = pcall(function()
-                    pr.TearFlags = (pr.TearFlags or 0) | TEARFLAG_EXPLOSIVE
-                end)
-                if not okFlag then
-                    log("WARN: ring tear TearFlags set failed f=%d", frame())
-                end
+                -- m1.27：不再打 TearFlags——实测两处均不可用（ProjectileParams 无成员、
+                -- EntityTear 打上后引擎对敌对泪弹也不执行落地爆炸），爆炸走自管引爆
             end
         end
     end
@@ -1232,7 +1229,8 @@ local function markVolleyBolt(proj)
     local EPS = 40  -- 出生点容差（px）：INIT 帧弹最多走出约一个弹速的距离
     for _, e in ipairs(Isaac.FindByType(BOSS_TYPE, BODY_VARIANT, -1)) do
         local b = e:ToNPC()
-        if b and b:GetData().sweepState == "volley"
+        local bd = b and b:GetData()
+        if b and bd and bd.sweepState == "volley"
            and (proj.Position - (b.Position + HEAD_OFFSET)):Length() <= EPS then
             pd.isVolley = true
             pd.age = 0
@@ -1244,9 +1242,6 @@ local function markVolleyBolt(proj)
                 pd.isRingBoom = true
                 pd.ringOwner = b
                 pd.ringBoomDmg = CFG.volleyRingBoomDamage
-                pcall(function()
-                    proj.TearFlags = (proj.TearFlags or 0) | TEARFLAG_EXPLOSIVE
-                end)
             end
             return
         end
@@ -1947,7 +1942,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.26: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.27: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
