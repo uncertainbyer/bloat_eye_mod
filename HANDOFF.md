@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.20 已部署（417fc1d：收尾环改吐根酊爆炸泪弹），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.21b 已部署（42c34e0：修收尾环静默失败 + 弧线压低），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.26）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.27）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.20（五攻击轮换 + 收尾环=吐根酊爆炸泪弹，417fc1d）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.21b（五攻击轮换 + 收尾环吐根酊泪弹（TearFlags 修复 + 弧线压低），42c34e0）**；
 **待用户实测——过即开工 M1.5 双形态序章**（§0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.20 已部署**（配平 305/305、双闸门过、md5 `0571e9bd`）；**待实测，过即开工 M1.5**；回退链 m1.19=`d8599343` / m1.18=`638186bf` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.21b 已部署**（配平 308/308、双闸门过、md5 `4a329e08`）；**待实测，过即开工 M1.5**；回退链 m1.21=`2e37689` / m1.20=`0571e9bd` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -1273,6 +1273,32 @@ crossBase/crossAimLasers（死亡释放时预警线按 Timeout ≤0.9s 自然过
 Isaac.Explode、isRingGrenade/ringFuse/ringOwner 标记、volleyRingVariant/FuseFrames/BoomDamage 键）
 全部撤销；触碰伤害恢复 volleyDamage。
 **部署**：md5 `0571e9bd`（1,789 行）src==dst；git 417fc1d。**Lua 需重启游戏生效。**
+
+### 10.27 m1.21/m1.21b：修收尾环静默失败（TearFlags 缺成员）+ 弧线压低（2026-11-01，待实测）
+
+**用户报"收尾环 18 发没有正常触发"**。日志分析（`log_20261101-201400.*`）：
+三轮扇面正常（20329/20335/20341）、第四轮无日志无报错（**sidecar 里**）、窗口 20354 正常结束。
+**关键教训：`Error in` 计数当时查的是 .bloat.txt sidecar——它只收 [bloat*] 前缀行，
+回调报错不带前缀会漏！** 完整日志里抓到：
+`Error in "PostNPCUpdate" call: main.lua:932: no member named 'TearFlags'`——
+**本构建 ProjectileParams 没有 TearFlags 成员**（缺失 API 家族，同缺失枚举）。
+时序：第四轮 `volleyFires=4` 先置位 → fireVolley 在该行炸掉 → 无日志无重试 → 环静默失败。
+
+**修法**：不在 params 上设标签；生成后的标记段（FindInRadius）逐弹
+`pr.TearFlags = (pr.TearFlags or 0) | TEARFLAG_EXPLOSIVE`（**EntityTear 有该成员**——
+用户提供的 `泪弹参数.txt` 字段表佐证；pcall 护栏 + 失败 WARN；仅 ringCount 时打）。
+
+**用户追加指出**：吐根上抛太高会飞出视野顶（-12 弧线看不见）。**m1.21b**：抛物线压低
+`LobUp -12→-6 / LobAccel 0.4→0.3`（飞行 ≈40 帧 ≈ 220px，峰高 ≈60px 全程可见）；
+两个键就是射程/弧度的校准旋钮。
+
+**顺带发现（未修，留档）**：census/弹幕追踪计数翻倍（一轮 volley 16 发 vs 应有 12）——
+**绿 boss 的原版吐根泪在窗口内被 markVolleyBolt 打上 isVolley**（variant 0 同形 + 出生点在
+EPS 容差内）→ 逃过窗口压制、被当作我方弹计数/追踪。m1.9 INIT 打标设计的固有歧义，
+要修的话：INIT 打标加"当帧由 fireVolley 发出"的判据（如 fireVolley 记帧戳）。
+
+**部署**：md5 `4a329e08` src==dst；git 42c34e0。**Lua 需重启游戏生效。**
+**经验**：①排错先看完整日志再看 sidecar；②ProjectileParams 缺 TearFlags → 用 EntityTear.TearFlags 补。
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
