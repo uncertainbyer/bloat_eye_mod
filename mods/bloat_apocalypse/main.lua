@@ -204,6 +204,7 @@ local CFG = {
     volleyRingLobUp      = -6,     -- m1.21b：环弹上抛初速（Z 轴）——用户指出 -12 会飞出视野顶；
                                      -- -6/0.3 → 飞行约 40 帧 ≈ 220px，峰高约 60px 全程可见
     volleyRingLobAccel   = 0.3,    -- m1.21b：环弹下落加速度（飞行 ≈ 2×|LobUp|/Accel 帧）
+    volleyRingBoomDamage = 2,      -- m1.22：落地爆炸伤害（2=一整颗红心，爆炸半径=原版炸弹）
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
@@ -969,6 +970,11 @@ local function fireVolley(boss, spreadDeg, ringCount)
                     log("WARN: ring tear TearFlags set failed f=%d (EntityTear.TearFlags missing?)",
                         frame())
                 end
+                -- m1.22：落地自爆数据（引擎对敌对泪弹不触发 TEAR_EXPLOSIVE 落地爆炸——
+                -- m1.21 实测标志位已打上但落地无爆炸 → 自管：POST_PROJECTILE_UPDATE 轮询引爆）
+                pr:GetData().isRingBoom = true
+                pr:GetData().ringOwner = boss
+                pr:GetData().ringBoomDmg = CFG.volleyRingBoomDamage
             end
         end
     end
@@ -1153,6 +1159,22 @@ if ModCallbacks.MC_POST_PROJECTILE_UPDATE then
         local d = proj:GetData()
         if not d.isVolley then return end
         d.age = (d.age or 0) + 1
+        -- m1.22：环弹落地自爆——下落中（FallingSpeed>0）且高度触地前一拍（Height<=6）引爆。
+        -- 我们先 Remove，引擎的静默消亡（无视 TEAR_EXPLOSIVE）就不会发生，恒单次爆炸
+        if d.isRingBoom then
+            local okH, h = pcall(function() return proj.Height end)
+            local okF, fs = pcall(function() return proj.FallingSpeed end)
+            if okH and okF and type(h) == "number" and type(fs) == "number"
+               and fs > 0 and h <= 6 then
+                local okBoom = pcall(function()
+                    Isaac.Explode(proj.Position, d.ringOwner, d.ringBoomDmg or CFG.volleyRingBoomDamage)
+                end)
+                log("ring boom f=%d ok=%s pos=(%.0f,%.0f)", frame(), tostring(okBoom),
+                    proj.Position.X, proj.Position.Y)
+                proj:Remove()
+                return
+            end
+        end
         if d.age % 10 == 0 then
             log("volley bolt life f=%d age=%d pos=(%.0f,%.0f) vel=(%.1f,%.1f)",
                 frame(), d.age, proj.Position.X, proj.Position.Y, proj.Velocity.X, proj.Velocity.Y)
@@ -1790,7 +1812,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.20: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.22: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
