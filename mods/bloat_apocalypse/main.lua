@@ -143,6 +143,13 @@ local CFG = {
     -- ---- 落地震波 + 旋转十字（m1.13） ----
     jumpShockEnabled     = true,   -- JumpDown 落地 → 放冲击环（复用环爆驱动；窗口外独立触发）
     jumpShockRings       = 1,      -- 每次落地放几圈（>1 时按 burstRingSpacing 错开出现）
+    jumpShockMinTier     = 1,      -- 震波门槛（0=全程都有，1=血量≤66%，2=≤33%；m1.16 用户指定）
+
+    -- ---- 真空吸附（m1.16）：吸 2 秒 → 无缝接环爆（burstCharge → burst） ----
+    vacuumEnabled        = true,   -- 轮换加入真空吸附
+    vacuumFrames         = 60,     -- 吸附时长（60帧=2秒，嘴渐开+红脉冲）
+    vacuumPull           = 0.9,    -- 每帧向 boss 叠加的速度（px/帧；玩家 6px/帧，背向跑可挣脱）
+    vacuumMaxDistance    = 600,    -- 吸附作用半径（px，600≈全房）
     jumpLandFrame        = 28,     -- JumpDown 动画落地帧（0-based；anm2 第 29 帧 = 触地压扁关键帧，
                                    -- 之后还有 ~38 帧摇晃 AI 才退 state 7 —— 按状态退出判定会偏晚）
     crossEnabled         = true,   -- 轮换加入旋转十字
@@ -779,6 +786,34 @@ local function fireCross(boss)
         frame(), base, dir, spawned, CFG.crossBeamCount, CFG.crossRotSpeed)
 end
 
+-- ============ 真空吸附（m1.16） ============
+-- 吸 vacuumFrames 帧（玩家每帧被往 boss 拉）→ 无缝接环爆（burstCharge → burst）。
+-- 吸附本身即预警：嘴渐开 + 红脉冲 + 身位被拽，跑得赢但站定会被吸拢。
+
+local function startVacuum(boss)
+    local d = boss:GetData()
+    d.sweepState = "vacuum"
+    d.sweepT = CFG.vacuumFrames
+    d.animT = 0
+    d.frozenPos = Vector(boss.Position.X, boss.Position.Y)
+    -- 清残留（同 startBurst/startCross）
+    local cleared = 0
+    for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_LASER)) do
+        local l = ent:ToLaser()
+        if l then
+            local ld = l:GetData()
+            if ld.isSweep or ld.isAim or ld.isBurstRing or ld.isCross then
+                l:Remove()
+            elseif bossOwner(l) then
+                killBossLaser(l, "window-start")
+                cleared = cleared + 1
+            end
+        end
+    end
+    log("vacuum start f=%d pull=%.1f frames=%d clearedLasers=%d",
+        frame(), CFG.vacuumPull, CFG.vacuumFrames, cleared)
+end
+
 -- ============ 窗口：每帧执行 ============
 
 -- 钉死位置 + 自管时间轴播放张嘴动画 + 蓄力脉冲
@@ -900,10 +935,12 @@ local function sweepEnforce(npc)
     local spr = npc:GetSprite()
     spr:Play(CFG.sweepAnim, true)
     local f
-    if d.sweepState == "charge" or d.sweepState == "burstCharge" or d.sweepState == "crossCharge" then
+    if d.sweepState == "charge" or d.sweepState == "burstCharge"
+       or d.sweepState == "crossCharge" or d.sweepState == "vacuum" then
         local phaseTotal = CFG.sweepChargeFrames
         if d.sweepState == "burstCharge" then phaseTotal = CFG.burstChargeFrames end
         if d.sweepState == "crossCharge" then phaseTotal = CFG.crossChargeFrames end
+        if d.sweepState == "vacuum" then phaseTotal = CFG.vacuumFrames end
         local elapsed = phaseTotal - (d.sweepT or 0)
         local p = math.min(1, elapsed / CFG.sweepAnimChargeFrames)
         f = math.floor(p * CFG.sweepAnimChargeEnd)
@@ -948,6 +985,19 @@ local function sweepEnforce(npc)
         end
     end
     spr:SetFrame(f)
+    -- m1.16：真空吸附——每帧把玩家往 boss 拉（叠加速度，摩擦自然限速；背向跑可挣脱）
+    if d.sweepState == "vacuum" then
+        for _, pEnt in ipairs(Isaac.FindInRadius(npc.Position, CFG.vacuumMaxDistance,
+                                                 EntityPartition.PLAYER)) do
+            local p = pEnt:ToPlayer()
+            if p then
+                local pull = npc.Position - p.Position
+                if pull:Length() > 1 then
+                    p.Velocity = p.Velocity + pull:Normalized() * CFG.vacuumPull
+                end
+            end
+        end
+    end
 end
 
 -- ============ 压制窗口内的其他原版攻击 ============
@@ -958,7 +1008,8 @@ local function applyTierTint(boss)
     local d = boss:GetData()
     if not d.hpTier or d.hpTier < 1 then return end
     if d.sweepState == "charge" or d.sweepState == "burstCharge"
-       or d.sweepState == "crossCharge" or d.sweepState == "cross" then return end -- 蓄力/十字脉冲优先
+       or d.sweepState == "crossCharge" or d.sweepState == "cross"
+       or d.sweepState == "vacuum" then return end -- 蓄力/十字/真空脉冲优先
     if d.useOverlay then return end
     local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
     boss:GetSprite().Color = Color(c[1], c[2], c[3], 1, c[4], c[5], c[6])
@@ -1103,7 +1154,8 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
     else
         d.jumpDownTracking = nil
     end
-    if CFG.jumpShockEnabled and d.sweepState == nil and landedNow and nearestPlayer(npc) then
+    if CFG.jumpShockEnabled and d.sweepState == nil and landedNow and nearestPlayer(npc)
+       and (d.hpTier or 0) >= CFG.jumpShockMinTier then
         d.jumpShockLeft = CFG.jumpShockRings
         d.jumpShockT = 0
         log("jump shock trigger f=%d frame=%d", frame(), d.jumpDownPrevFrame or -1)
@@ -1226,6 +1278,13 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.sweepState = nil
                 resetBossColor(npc)
             end
+        elseif d.sweepState == "vacuum" then
+            -- 拉力在 sweepEnforce（POST_UPDATE）每帧施加；这里只管计时与交接
+            if d.sweepT <= 0 then
+                d.sweepState = "burstCharge"
+                d.burstT = CFG.burstChargeFrames
+                log("vacuum end f=%d -> burst charge", frame())
+            end
         elseif d.sweepT <= 0 then
             d.sweepState = nil
             d.aimAxis = nil
@@ -1253,9 +1312,12 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                     d.nextAttack = CFG.volleyEnabled and "volley" or (CFG.crossEnabled and "cross" or "sweep")
                 elseif want == "volley" and CFG.volleyEnabled then
                     startVolley(npc)
-                    d.nextAttack = CFG.crossEnabled and "cross" or "sweep"
+                    d.nextAttack = CFG.crossEnabled and "cross" or (CFG.vacuumEnabled and "vacuum" or "sweep")
                 elseif want == "cross" and CFG.crossEnabled then
                     startCross(npc)
+                    d.nextAttack = CFG.vacuumEnabled and "vacuum" or "sweep"
+                elseif want == "vacuum" and CFG.vacuumEnabled then
+                    startVacuum(npc)
                     d.nextAttack = "sweep"
                 else
                     startCharge(npc)
@@ -1561,7 +1623,8 @@ local function renderChargeOverlay()
             local d = boss:GetData()
             if not boss:IsDead() and d.hpTier and d.hpTier >= 1 and d.useOverlay
                and d.sweepState ~= "charge" and d.sweepState ~= "crossCharge"
-               and d.sweepState ~= "cross" then
+               and d.sweepState ~= "cross" and d.sweepState ~= "burstCharge"
+               and d.sweepState ~= "vacuum" then
                 -- 血量分档染色（overlay 变体）：66% 暗红 / 33% 白热，蓄力期让位给脉冲
                 local spr = boss:GetSprite()
                 local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
@@ -1578,7 +1641,8 @@ local function renderChargeOverlay()
                     log("ERROR: tier overlay RenderLayer failed -> tier tint disabled")
                 end
             elseif not boss:IsDead() and d.useOverlay
-               and (d.sweepState == "charge" or d.sweepState == "crossCharge" or d.sweepState == "cross") then
+               and (d.sweepState == "charge" or d.sweepState == "crossCharge" or d.sweepState == "cross"
+                    or d.sweepState == "burstCharge" or d.sweepState == "vacuum") then
                 local spr = boss:GetSprite()
                 if not spr or type(spr.RenderLayer) ~= "function" then
                     overlayBroken = true
@@ -1623,7 +1687,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.15: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.16: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
