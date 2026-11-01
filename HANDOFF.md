@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.25 已部署（7f38a37：M1.5 形态 ID 修正 Peep=68.0），待用户实测**；收尾环爆炸挂起等遥测；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.26 已部署（b5ab9b4：换体防软锁 + Peep 召唤眼吐泪），待用户实测**；收尾环爆炸挂起等遥测；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.31）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.32）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.25（M1.5 双形态序章：Peep(68.0) 3.5k → 眼睛弹出+屏震 → Bloat(68.1) 7.5k），7f38a37）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.26（M1.5：换体防软锁 + Peep 召唤眼吐泪射手，b5ab9b4）**；
 **待用户实测**。收尾环爆炸**挂起**（m1.23 遥测已就位，见 §0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.25 已部署**（配平 327/327、双闸门过、md5 `752fee10`）；**待实测 M1.5**；回退链 m1.24=`61757ca5` / m1.23=`442905a7` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.26 已部署**（配平 336/336、双闸门过、md5 `e132f991`）；**待实测 M1.5**；回退链 m1.25=`752fee10` / m1.24=`61757ca5` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,11 +32,12 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.25 M1.5**（待用户开游戏）：控制台 **`spawn 68.0`**（Peep，⚠ 不是 5.0——5 是 PICKUP）——
-   血量应为 3.5k（`peep form spawn ... hp=3500`）、AI 原版机动；打到致死 → `peep form down` →
-   Peep 消失 + **眼睛弹出 + 大屏震**（12,10）→ 1.5 秒后眼睛退场、**Bloat 登场**
-   （`bloat form enters ... hp=7500`，血条重置、M1 七件套攻击全部照常）→ 打死 Bloat = 正常结算。
-   已知副作用：过渡眼睛是 68.11，玩家贴近会触发眼睛 mod 的环（1.5 秒内，可接受演出）。
+2. **实测 m1.26 M1.5**（待用户开游戏）：控制台 **`spawn 68.0`**（Peep）——
+   3.5k 血、原版机动 AI；**降血阈值弹出的眼睛（68.10.x）会每 3 秒朝玩家吐绿色泪弹**
+   （`eye shooter armed` ×N + `eye shooter fire` 循环）；打到致死 → `peep form down` →
+   Peep 消失 + 眼睛弹出 + 大屏震 → 1.5 秒后 Bloat 登场（`bloat form enters ... hp=7500`）
+   ——**换体现在与眼睛存亡解耦**：眼睛被玩家打死也照常换体（防软锁）；
+   召唤眼换体后继续射击；打死 Bloat = 正常结算。
 3. **收尾环爆炸挂起**（m1.19→m1.23 四轮未通，用户指示先做 M1.5）：m1.23 遥测已就位——
    下次日志里的 `ring tear f=.. h=.. fs=..` 行给出 Height/FallingSpeed 实际值，
    据此调 `h<=6` 阈值或换方案；若 `h=..`/`fs=..` 为 nil 即该构建 EntityTear 缺成员，
@@ -54,14 +55,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 327/327 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 336/336 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 7f38a37 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 b5ab9b4 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `752fee10`（1,909 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `e132f991`（1,958 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m125.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m126.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1356,6 +1357,25 @@ m1.24 把 Peep 记成了实体 5，全错。
 （加 `(entity.Variant or 0) == PEEP_VARIANT`）、POST_UPDATE 换体扫描全部改 68.0；
 测试指令 `spawn 5.0` → **`spawn 68.0`**。换体序列/软锁防护逻辑不变（见 §10.30）。
 **部署**：md5 `752fee10`（1,909 行）src==dst；git 7f38a37。**Lua 需重启游戏生效。**
+
+### 10.32 m1.26：换体防软锁 + Peep 召唤眼吐泪射手（2026-11-01，待实测）
+
+**用户实测两条**：①m1.25 Peep 打空血后换体序列启动（`peep form down` → `form transition start
+eye spawned`，日志齐）但 **Bloat 永不登场**；②原版 Peep 降血阈值会召唤眼睛（68.10.x，正常/黄/青），
+要求让它们发射泪弹。
+
+**① 软锁根因**：换体第二段绑在眼睛存亡上（眼睛 GetData 的 `apoFormEye` 帧戳 + 到期扫描）——
+过渡眼睛是 68.11（基础 450 血），**FLAG_INVULN 数值（兜底 1<<34）在本构建从未验证**，
+玩家把它打死 → 扫描永远找不到 → Bloat 永不登场。
+**修法**：换体计时改为**模块级 `formSwap = {deadline, pos}`**（与眼睛存亡解耦）——到期必换体：
+眼睛活着用其当前位置，死了用拦截时记录的位置；眼睛加 **5 万血兜底**（FLAG + 血量双保险）。
+
+**② 召唤眼射手（用户需求）**：NPC_INIT 加 68.10 分支——Spawner 是 Peep 形态（apoPeepForm）
+→ 打 `apoEyeShooter`；NPC_UPDATE 每眼独立计时（`eyeShooterInterval=90`）朝最近玩家直射
+吐根酊绿泪弹（速度 7 / 伤害 2 / 穿墙 / Scale 1.5）。弹的 Spawner=眼 → 不受 boss 窗口压制；
+换体后眼睛存活继续射击（Spawner 失效不影响自身计时）。`eyeShooterEnabled` 可关。
+
+**部署**：md5 `e132f991`（1,958 行）src==dst；git b5ab9b4。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
