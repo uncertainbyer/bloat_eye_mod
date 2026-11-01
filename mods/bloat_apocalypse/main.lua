@@ -956,25 +956,26 @@ local function fireVolley(boss, spreadDeg, ringCount)
         boss:FireProjectiles(origin, Vector(vx, vy) * speed, mode, params)
     end
     -- 生成后立刻补伤害/标记（ProjectileParams 无 Damage 字段）
-    -- m1.21：环模式在此处给弹体打 TEAR_EXPLOSIVE（ProjectileParams 无该成员，EntityTear 有）
+    -- m1.23：不被 INIT 打标跳过——已标记的环弹也要补 boom 数据（m1.22 静默失败的根因）
     for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
         local pr = ent:ToProjectile()
-        if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isVolley then
-            pr.CollisionDamage = CFG.volleyDamage
-            pr:GetData().isVolley = true
+        if pr and pr.Variant == CFG.volleyBoltVariant then
+            local pd = pr:GetData()
+            if not pd.isVolley then
+                pd.isVolley = true
+                pd.age = 0
+                pr.CollisionDamage = CFG.volleyDamage
+            end
             if ringCount then
+                pd.isRingBoom = true
+                pd.ringOwner = boss
+                pd.ringBoomDmg = CFG.volleyRingBoomDamage
                 local okFlag = pcall(function()
                     pr.TearFlags = (pr.TearFlags or 0) | TEARFLAG_EXPLOSIVE
                 end)
                 if not okFlag then
-                    log("WARN: ring tear TearFlags set failed f=%d (EntityTear.TearFlags missing?)",
-                        frame())
+                    log("WARN: ring tear TearFlags set failed f=%d", frame())
                 end
-                -- m1.22：落地自爆数据（引擎对敌对泪弹不触发 TEAR_EXPLOSIVE 落地爆炸——
-                -- m1.21 实测标志位已打上但落地无爆炸 → 自管：POST_PROJECTILE_UPDATE 轮询引爆）
-                pr:GetData().isRingBoom = true
-                pr:GetData().ringOwner = boss
-                pr:GetData().ringBoomDmg = CFG.volleyRingBoomDamage
             end
         end
     end
@@ -1174,6 +1175,10 @@ if ModCallbacks.MC_POST_PROJECTILE_UPDATE then
                 proj:Remove()
                 return
             end
+            -- m1.23：遥测——h/fs 的实际取值与语义没实证过，不炸时靠这个校准阈值
+            if d.age % 10 == 0 then
+                log("ring tear f=%d age=%d h=%s fs=%s", frame(), d.age, tostring(h), tostring(fs))
+            end
         end
         if d.age % 10 == 0 then
             log("volley bolt life f=%d age=%d pos=(%.0f,%.0f) vel=(%.1f,%.1f)",
@@ -1200,6 +1205,17 @@ local function markVolleyBolt(proj)
             pd.isVolley = true
             pd.age = 0
             proj.CollisionDamage = CFG.volleyDamage
+            -- m1.23：环弹识别——volleyFires>=4 = 收尾环阶段发的。m1.22 静默失败根因：
+            -- 环弹在此处已被 INIT 打标，fireVolley 标记段的 not isVolley 条目整段跳过
+            -- → isRingBoom/TearFlags 从未生效 → 轮询空转、落地不炸
+            if bd.volleyFires ~= nil and bd.volleyFires >= 4 and CFG.volleyRingCount > 0 then
+                pd.isRingBoom = true
+                pd.ringOwner = b
+                pd.ringBoomDmg = CFG.volleyRingBoomDamage
+                pcall(function()
+                    proj.TearFlags = (proj.TearFlags or 0) | TEARFLAG_EXPLOSIVE
+                end)
+            end
             return
         end
     end
@@ -1812,7 +1828,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.22: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.23: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
