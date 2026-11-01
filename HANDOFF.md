@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.15 已部署（c071e99：震波边沿触发，修"起跳就放环"），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.16 已部署（16253f4：震波血量门槛 + 真空吸附→环爆），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.21）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.22）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.15（四攻击轮换 + 震波边沿触发 + 十字期红脉冲，c071e99）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.16（五攻击轮换 + 震波血量门槛 + 真空吸附→环爆，16253f4）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.15 已部署**（配平 281/281、双闸门过、md5 `35c3443d`）；**待实测**；回退链 m1.14=`c2ea7cec` / m1.13=`4d1db4d1` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.16 已部署**（配平 291/291、双闸门过、md5 `37babb1a`）；**待实测**；回退链 m1.15=`35c3443d` / m1.14=`c2ea7cec` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,10 +32,12 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.15**（待用户开游戏）：68.1/68.1.1 各一轮——**震波时机**（落地压扁那一拍出现环，
-   `jump shock trigger f=.. frame=28`；起跳不再误触发；仍偏早/偏晚调 `CFG.jumpLandFrame` ±1）、
-   十字（张嘴红脉冲 → 4 束旋转 5 秒期间 boss 红脉冲 → 结束复位）、
-   其余照旧：贴线不掉血、`invuln=yes`、圈色/弹色、尸体正常播 Death、零报错。
+2. **实测 m1.16**（待用户开游戏）：68.1/68.1.1 各一轮——
+   **震波门槛**：满血阶段跳跃落地**不放环**，66% 以下才放（tier up 行之后的第一跳）；
+   **真空吸附**：轮换出现 `vacuum start ... pull=0.9` → 身位被拽向 boss（嘴渐开+红脉冲 2 秒）
+   → `vacuum end -> burst charge` → 张嘴 1 秒 → 环爆外扩（"吸过来再炸"）；背向跑能挣脱、站定被吸拢；
+   其余照旧：贴线不掉血、`invuln=yes`、圈色/弹色、十字红脉冲、尸体正常播 Death、零报错。
+   若吸力太弱/太强调 `CFG.vacuumPull`（0.6~1.5 之间试）。
 3. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
    → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
    （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
@@ -49,14 +51,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 280/280 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 291/291 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 c66aed0 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 16253f4 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `c2ea7cec`（1,634 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `37babb1a`（1,698 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m114.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m116.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1193,6 +1195,26 @@ renderChargeOverlay 的脉冲分支把 crossCharge/cross 纳入（绿变体 over
 **教训（通用）**：对"动画/状态到达某点"的触发一律用边沿检测，电平判定遇上"动画名残留/帧停驻"必炸。
 
 **部署**：md5 `35c3443d`（1,634 行）src==dst；git c071e99。**Lua 需重启游戏生效。**
+
+### 10.22 m1.16：震波血量门槛 + 真空吸附→环爆（2026-11-01，待实测）
+
+**用户指定两条**：①震波只在血量 66% 以下触发；②做真空吸附，吸过来配合环爆。
+
+**① 震波门槛**：`CFG.jumpShockMinTier = 1`，触发条件加 `(d.hpTier or 0) >= jumpShockMinTier`
+（tier 系统复用：0=满血档、1=≤66%、2=≤33%；设 0 恢复全程、设 2 仅白热档）。
+
+**② 真空吸附**：新窗口类型 `vacuum`——
+- `startVacuum`：钉位 + 清残留（同 startBurst/startCross 模式），`sweepT = vacuumFrames(60)`；
+- **拉力**：sweepEnforce（POST_UPDATE）在 vacuum 状态每帧给作用半径内所有玩家叠加
+  `Velocity += (boss-玩家).Normalized() * vacuumPull(0.9)`——摩擦自然限速，玩家 6px/帧背向跑
+  可挣脱、站定被吸拢；嘴渐开（charge 分支 phaseTotal=vacuumFrames）+ 红脉冲即预警；
+- **交接环爆**：vacuum 走完 → `sweepState="burstCharge"`（复用整条环爆管线：张嘴 1 秒 → 外扩圈），
+  "吸过来再炸"；环爆结束的 resetBossColor/清理路径照旧；
+- **轮换**扩成五攻击循环 sweep→burst→volley→cross→vacuum→sweep（CFG 开关可各自跳过）；
+- overlay 脉冲分支补齐 burstCharge/vacuum（**顺带闭合绿变体 burstCharge 预警期无脉冲的旧缺口**），
+  applyTierTint 与 overlay tier 分支让位同步扩展。
+
+**部署**：md5 `37babb1a`（1,698 行）src==dst；git 16253f4。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
