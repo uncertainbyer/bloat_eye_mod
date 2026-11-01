@@ -1,21 +1,21 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.18 已部署（7050ffc：十字预警线 + 环弹减速），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.19 已部署（37479d5：收尾环改榴弹+引信射程），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.24）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.25）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.18（五攻击轮换 + 十字预警线 + 环弹减速，7050ffc）**；
-**待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.19（五攻击轮换 + 收尾环改榴弹，37479d5）**；
+**待用户实测——过即开工 M1.5 双形态序章**（§0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
 ### 0.1 部署态（本会话核实）
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.18 已部署**（配平 304/304、双闸门过、md5 `638186bf`）；**待实测**；回退链 m1.17=`01605ee7` / m1.16=`37babb1a` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.19 已部署**（配平 311/311、双闸门过、md5 `d8599343`）；**待实测，过即开工 M1.5**；回退链 m1.18=`638186bf` / m1.17=`01605ee7` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,16 +32,21 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.18**（待用户开游戏）：68.1/68.1.1 各一轮——
-   **十字预警线**：`cross start ... base=..` 后出现 4 条细红线（0.8 秒，角度=束起始角）→
-   `cross fired`（束从预警线位置喷出并旋转）→ 贴预警线**不掉血**（`blocked aim-laser damage`）；
-   **收尾环减速**：`volley ring fired ... bolts=18` 的环弹肉眼慢一半（`volleyRingSpeed=5.5`，
-   径向可跑赢）；其余照旧：震波门槛、真空吸、贴线不掉血、`invuln=yes`、圈色/弹色、
+2. **实测 m1.19**（待用户开游戏）：68.1/68.1.1 各一轮——
+   **收尾环改榴弹**：`volley ring fired ... bolts=18` 弹体是黑色榴弹（variant 1），慢速外扩
+   60 帧后**原地爆炸**（`ring boom f=.. age=60 ok=true pos=..` ×18，Isaac.Explode 标准爆炸
+   视觉+伤害 2）；榴弹触碰无伤；射程 = 5.5×60 ≈ 330px（要更远加 `volleyRingFuseFrames`）。
+   ⚠ 风险备案：variant 1 若有引擎内建行为（同 m1.7 variant 2 秒死先例）——弹体提前消失/不爆炸，
+   把 `ring boom` 行的有无发我，备选方案=退回泪弹视觉+自管理爆炸点。
+   其余照旧：十字预警线（贴线不掉血）、震波门槛、真空吸、`invuln=yes`、圈色/弹色、
    尸体正常播 Death、零报错。
-3. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
+3. **M1.5 双形态序章**（m1.19 实测通过即开工）：Peep 加强版 3.5k 序章 → 眼睛弹出过渡
+   （`ShakeScreen(12,10)`）→ Bloat 神格化登场；门锁/血条交接；设计全文 `PLAN_bloat_final_boss.md`
+   §三·补。前置探路：自定义挑战 + 自定义房间支持验证。
+4. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
    → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
    （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
-4. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
+5. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
 ### 0.4 等用户拍板（两条）
 
@@ -51,14 +56,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 304/304 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 311/311 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 7050ffc 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 37479d5 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `638186bf`（1,771 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `d8599343`（1,818 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m118.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m119.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1242,6 +1247,19 @@ crossBase/crossAimLasers（死亡释放时预警线按 Timeout ≤0.9s 自然过
 径向跑得赢）；fireVolley ring 模式改用该键，fan 弹仍用 volleySpeed。
 
 **部署**：md5 `638186bf`（1,771 行）src==dst；git 7050ffc。**Lua 需重启游戏生效。**
+
+### 10.25 m1.19：收尾环改榴弹 + 引信射程翻倍（2026-11-01，待实测；过即开工 M1.5）
+
+**用户两条**：①收尾环射程增加一倍；②环弹从泪弹改"榴弹"（会爆炸的那个）。
+**实现**（两条合并为榴弹引信方案）：
+- `params.Variant = CFG.volleyRingVariant(1)`——**榴弹实体**（泪弹=0）；
+- **触碰伤害归零**（伤害只走爆炸），双路打引信标记（fireVolley 的 FindInRadius 补标 +
+  markVolleyBolt 的 INIT 补标，都记 `isRingGrenade/fuseAge/ringFuse/ringBoomDmg/ringOwner`）；
+- **引爆**：POST_UPDATE 轮询（PROJECTILE_UPDATE 不触发先例）到 `volleyRingFuseFrames(60)` 帧 →
+  `Isaac.Explode(pos, ringOwner, volleyRingBoomDamage(2))` 原地爆炸 + Remove；引擎若自带引爆
+  行为（variant 1 内建风险，同 m1.7 variant 2 秒死先例），弹体先没则本轮跳过——恒单次爆炸；
+- **射程** = `volleyRingSpeed(5.5) × 引信(60)` ≈ 330px（慢速不变依旧跑得赢，引信加帧=更远）。
+**部署**：md5 `d8599343`（1,818 行）src==dst；git 37479d5。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
