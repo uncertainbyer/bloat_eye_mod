@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.22 已部署（fab2a76：环弹落地自爆自管），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.23 已部署（f5484d9：修环弹 boom 数据被 INIT 打标跳过），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.28）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.29）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.22（五攻击轮换 + 环弹落地自爆自管，fab2a76）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.23（五攻击轮换 + 环弹落地自爆（boom 数据修复 + 遥测），f5484d9）**；
 **待用户实测——过即开工 M1.5 双形态序章**（§0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.22 已部署**（配平 313/313、双闸门过、md5 `92277701`）；**待实测，过即开工 M1.5**；回退链 m1.21b=`4a329e08` / m1.20=`0571e9bd` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.23 已部署**（配平 317/317、双闸门过、md5 `442905a7`）；**待实测，过即开工 M1.5**；回退链 m1.22=`92277701` / m1.21b=`4a329e08` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -1314,6 +1314,19 @@ TEAR_EXPLOSIVE 落地爆炸**（原版绿 boss 同款攻击的爆炸走 C++ 内�
 重新加回 `CFG.volleyRingBoomDamage = 2`。**顺带补上 m1.21 漏升的版本串 → m1.22。**
 
 **部署**：md5 `92277701`（1,823 行）src==dst；git fab2a76。**Lua 需重启游戏生效。**
+
+### 10.29 m1.23：修环弹落地自爆第二次静默失败（2026-11-01，待实测；过即开工 M1.5）
+
+**用户实测**：m1.22 依然不炸。
+**根因（这次是纯代码 bug）**：环弹在 PROJECTILE_INIT 就被 `markVolleyBolt` 打上 `isVolley`
+（INIT 活着、出生点在 EPS 内），而 fireVolley 标记段的条件 `not isVolley` 把**已标记弹整体
+跳过** → `isRingBoom/ringOwner/ringBoomDmg/TearFlags` 从未打上（m1.21 的 TearFlags 设置同理
+从未执行过——所以从来没有 WARN）→ POST_PROJECTILE_UPDATE 轮询对 `isRingBoom` 判空直接跳过。
+**修法**：①`markVolleyBolt` 加环弹识别——`b:GetData().volleyFires >= 4`（= 收尾环阶段发的）
+即打全套 boom 数据 + TearFlags；②fireVolley 标记段改为**已标记也补 boom 数据**（幂等）；
+③新增环弹遥测（age%10 打 `ring tear f=.. h=.. fs=..`）——Height/FallingSpeed 的实际取值与
+语义（加法/乘法）没实证过，再不炸靠这个校准 `h<=6` 阈值。
+**部署**：md5 `442905a7`（1,839 行）src==dst；git f5484d9。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
