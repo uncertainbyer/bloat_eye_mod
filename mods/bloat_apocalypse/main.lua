@@ -140,6 +140,16 @@ local CFG = {
                            -- m1.12：普通 68.1.0 的圈色（硫磺火红，只写给普通变体；绿变体不写=引擎绿圈）
                            -- THICK_RED+RING 原生渲染是 Maw 黑圈，靠乘红+红光叠加提亮成火红
 
+    -- ---- 落地震波 + 旋转十字（m1.13） ----
+    jumpShockEnabled     = true,   -- JumpDown 落地 → 放冲击环（复用环爆驱动；窗口外独立触发）
+    jumpShockRings       = 1,      -- 每次落地放几圈（>1 时按 burstRingSpacing 错开出现）
+    crossEnabled         = true,   -- 轮换加入旋转十字
+    crossChargeFrames    = 30,     -- 张嘴预警（30帧=1秒，复用蓄力脉冲观感）
+    crossWindowFrames    = 150,    -- 十字旋转窗口（150帧=5秒，束寿命=Timeout）
+    crossBeamCount       = 4,      -- 束数（4=十字，等距 90°）
+    crossRotSpeed        = 0.8,    -- 角速度（°/帧；240px 处切向≈3.3px/帧 < 玩家 6px/帧）
+                                     -- 伤害/宽限复用 sweepDamage/sweepGraceFrames
+
     aimHoldFrames         = 210,
     -- ---- 强制动画时间轴（anm2 实测：AttackAlt01 = 双臂外张+大张嘴的喷吐循环）----
     sweepAnim             = "AttackAlt01",
@@ -403,7 +413,8 @@ local function purgeBossLasers(reason)
         local l = ent:ToLaser()
         if l then
             local ld = l:GetData()
-            if not ld.isSweep and not ld.isAim and not ld.isEyeRing and not ld.isBurstRing and bossInWindow(l) then
+            if not ld.isSweep and not ld.isAim and not ld.isEyeRing and not ld.isBurstRing
+               and not ld.isCross and bossInWindow(l) then
                 killBossLaser(l, reason)
                 n = n + 1
             end
@@ -508,7 +519,7 @@ local function startCharge(boss)
         local l = ent:ToLaser()
         if l then
             local ld = l:GetData()
-            if ld.isSweep or ld.isAim then
+            if ld.isSweep or ld.isAim or ld.isCross then
                 l:Remove()
             elseif bossOwner(l) then
                 killBossLaser(l, "window-start")
@@ -688,7 +699,7 @@ local function startBurst(boss)
         local l = ent:ToLaser()
         if l then
             local ld = l:GetData()
-            if ld.isSweep or ld.isAim or ld.isBurstRing then
+            if ld.isSweep or ld.isAim or ld.isBurstRing or ld.isCross then
                 l:Remove()
             elseif bossOwner(l) then
                 killBossLaser(l, "window-start")
@@ -698,6 +709,72 @@ local function startBurst(boss)
     end
     log("burst start f=%d rings=%d life=%d spacing=%d clearedLasers=%d",
         frame(), CFG.burstRingCount, CFG.burstRingLifeFrames, CFG.burstRingSpacing, cleared)
+end
+
+-- ============ 旋转十字（m1.13） ============
+-- 4 束 THICK_RED 从 boss 等距发出，恒定角速度旋转（镜像接力扫的 ShootAngle+逐帧驱动），
+-- 束寿命 = Timeout（= crossWindowFrames），窗口结束自然消失；张嘴预警复用蓄力脉冲观感。
+
+local function startCross(boss)
+    local d = boss:GetData()
+    d.sweepState = "crossCharge"
+    d.sweepT = CFG.crossChargeFrames
+    d.animT = 0
+    d.frozenPos = Vector(boss.Position.X, boss.Position.Y)
+    -- 清残留（同 startBurst/startCharge）
+    local cleared = 0
+    for _, ent in ipairs(Isaac.FindByType(EntityType.ENTITY_LASER)) do
+        local l = ent:ToLaser()
+        if l then
+            local ld = l:GetData()
+            if ld.isSweep or ld.isAim or ld.isBurstRing or ld.isCross then
+                l:Remove()
+            elseif bossOwner(l) then
+                killBossLaser(l, "window-start")
+                cleared = cleared + 1
+            end
+        end
+    end
+    log("cross start f=%d beams=%d charge=%d window=%d clearedLasers=%d",
+        frame(), CFG.crossBeamCount, CFG.crossChargeFrames, CFG.crossWindowFrames, cleared)
+end
+
+local function fireCross(boss)
+    local d = boss:GetData()
+    local md = (CFG.sweepBeamMaxDistance and CFG.sweepBeamMaxDistance > 0) and CFG.sweepBeamMaxDistance or 0
+    local dir = (math.random(2) == 1) and 1 or -1
+    local base = math.random(0, 89)
+    local spawned = 0
+    for k = 1, CFG.crossBeamCount do
+        local a = clampAngle(base + (k - 1) * (360 / CFG.crossBeamCount))
+        local laser = EntityLaser.ShootAngle(
+            LaserVariant.THICK_RED, boss.Position, a,
+            CFG.crossWindowFrames, HEAD_OFFSET, boss)
+        if laser then
+            laser.Parent = boss
+            laser.CollisionDamage = 0  -- 前 sweepGraceFrames 帧无伤害（POST_LASER_UPDATE 按帧放开）
+            if md > 0 then laser.MaxDistance = md end
+            local ld = laser:GetData()
+            ld.isCross = true
+            ld.owner = boss            -- 记归属：boss 死了就清掉这条无主光束
+            ld.crossStart = a
+            ld.crossDir = dir
+            ld.crossIdx = k
+            ld.age = 0
+            spawned = spawned + 1
+        else
+            log("WARN: cross laser #%d spawn failed f=%d", k, frame())
+        end
+    end
+    if spawned == 0 then
+        log("ERROR: all cross lasers failed f=%d -> abort window", frame())
+        d.sweepState = nil
+        d.sweepT = 0
+        return
+    end
+    SFXManager():Play(SoundEffect.SOUND_BLOOD_LASER, 1, 0, false, 1)
+    log("cross fired f=%d base=%.0f dir=%+d n=%d/%d rot=%.2f",
+        frame(), base, dir, spawned, CFG.crossBeamCount, CFG.crossRotSpeed)
 end
 
 -- ============ 窗口：每帧执行 ============
@@ -821,8 +898,10 @@ local function sweepEnforce(npc)
     local spr = npc:GetSprite()
     spr:Play(CFG.sweepAnim, true)
     local f
-    if d.sweepState == "charge" or d.sweepState == "burstCharge" then
-        local phaseTotal = (d.sweepState == "charge") and CFG.sweepChargeFrames or CFG.burstChargeFrames
+    if d.sweepState == "charge" or d.sweepState == "burstCharge" or d.sweepState == "crossCharge" then
+        local phaseTotal = CFG.sweepChargeFrames
+        if d.sweepState == "burstCharge" then phaseTotal = CFG.burstChargeFrames end
+        if d.sweepState == "crossCharge" then phaseTotal = CFG.crossChargeFrames end
         local elapsed = phaseTotal - (d.sweepT or 0)
         local p = math.min(1, elapsed / CFG.sweepAnimChargeFrames)
         f = math.floor(p * CFG.sweepAnimChargeEnd)
@@ -992,6 +1071,32 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
         return
     end
 
+    -- 落地震波（m1.13）：JumpDown（state 7）结束 = 落地 → 放冲击环。
+    -- 复用环爆驱动（spawnBurstRing），窗口外独立触发；窗口内不触发（boss 被钉死不会真跳）。
+    local curState = npc.State
+    if CFG.jumpShockEnabled and d.sweepState == nil and d.apoPrevState == 7
+       and curState ~= 7 and curState ~= 6 and nearestPlayer(npc) then
+        d.jumpShockLeft = CFG.jumpShockRings
+        d.jumpShockT = 0
+        log("jump shock trigger f=%d state=%d->%d", frame(), d.apoPrevState, curState)
+    end
+    d.apoPrevState = curState
+    if (d.jumpShockLeft or 0) > 0 then
+        local st = d.jumpShockT or 0
+        if st <= 0 then
+            spawnBurstRing(npc, CFG.burstRingCount - d.jumpShockLeft + 1)
+            d.jumpShockLeft = d.jumpShockLeft - 1
+            if d.jumpShockLeft > 0 then
+                d.jumpShockT = CFG.burstRingSpacing
+            else
+                d.jumpShockLeft = nil
+                d.jumpShockT = nil
+            end
+        else
+            d.jumpShockT = st - 1
+        end
+    end
+
     -- 血量分档：66%/33% 换档 → 换色（POST_UPDATE 直写 / POST_RENDER overlay）+ 立刻安排一轮环爆
     local frac = npc.HitPoints / npc.MaxHitPoints
     local tier = (frac <= 0.33) and 2 or ((frac <= 0.66) and 1 or 0)
@@ -1080,6 +1185,20 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 d.sweepState = nil
                 resetBossColor(npc)
             end
+        elseif d.sweepState == "crossCharge" then
+            if d.sweepT <= 0 then
+                d.sweepState = "cross"
+                d.sweepT = CFG.crossWindowFrames
+                fireCross(npc)
+            end
+        elseif d.sweepState == "cross" then
+            -- 光束在 POST_LASER_UPDATE ②″ 逐帧旋转；这里只管窗口计时（sweepT 顶部统一递减）
+            if d.sweepT <= 0 then
+                log("window end f=%d anim=%s state=%s", frame(),
+                    tostring(npc:GetSprite():GetAnimation()), tostring(npc.State))
+                d.sweepState = nil
+                resetBossColor(npc)
+            end
         elseif d.sweepT <= 0 then
             d.sweepState = nil
             d.aimAxis = nil
@@ -1104,9 +1223,12 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 local want = d.nextAttack or "sweep"
                 if want == "burst" and CFG.burstEnabled then
                     startBurst(npc)
-                    d.nextAttack = CFG.volleyEnabled and "volley" or "sweep"
+                    d.nextAttack = CFG.volleyEnabled and "volley" or (CFG.crossEnabled and "cross" or "sweep")
                 elseif want == "volley" and CFG.volleyEnabled then
                     startVolley(npc)
+                    d.nextAttack = CFG.crossEnabled and "cross" or "sweep"
+                elseif want == "cross" and CFG.crossEnabled then
+                    startCross(npc)
                     d.nextAttack = "sweep"
                 else
                     startCharge(npc)
@@ -1171,7 +1293,7 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
 
     -- ⓪ 诊断：每条"非本 mod"的激光只记一次真实参数（抓原版参数时把 CFG.logForeignLasers 打开）
     if CFG.logForeignLasers and not d.foreignLog
-       and not d.isSweep and not d.isAim and not d.isBurstRing then
+       and not d.isSweep and not d.isAim and not d.isBurstRing and not d.isCross then
         d.foreignLog = true
         log("laser v=%d st=%d radius=%.2f maxdist=%s len=%.1f timeout=%s dmg=%.1f parent=%s spawner=%s",
             laser.Variant, laser.SubType, laser.Radius or -1,
@@ -1182,7 +1304,7 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
 
     -- ① 窗口内压制：boss 的任何激光（含窗口前生成的）一律清掉
     --    原版 AI 只要"看到"玩家就开火，定身拦不住；漏一帧就会看到一束短命硫磺火
-    if not d.isSweep and not d.isAim and not d.isBurstRing then
+    if not d.isSweep and not d.isAim and not d.isBurstRing and not d.isCross then
         if bossInWindow(laser) then
             killBossLaser(laser, "laser-update")
             return
@@ -1251,6 +1373,24 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
         if d.age == CFG.burstRingGraceFrames + 1 then
             log("burst ring damage on f=%d idx=%s (age=%d radius=%.0f)",
                 frame(), tostring(d.burstIdx), d.age, laser.Radius)
+        end
+    end
+
+    -- ②″ 旋转十字：恒定角速度旋转（m1.13），束寿命 = Timeout（= crossWindowFrames）自然消失
+    if d.isCross then
+        local owner = d.owner
+        if not (owner and owner:Exists() and not owner:IsDead()) then
+            laser.CollisionDamage = 0
+            laser:Remove()
+            return
+        end
+        d.age = (d.age or 0) + 1
+        local target = clampAngle(d.crossStart + d.crossDir * d.age * CFG.crossRotSpeed)
+        laser.AngleDegrees = target
+        laser:SetActiveRotation(0, target, d.crossDir * CFG.crossRotSpeed, false)
+        laser.CollisionDamage = (d.age > CFG.sweepGraceFrames) and CFG.sweepDamage or 0
+        if d.age == CFG.sweepGraceFrames + 1 then
+            log("cross damage on f=%d idx=%s", frame(), tostring(d.crossIdx))
         end
     end
 
@@ -1453,7 +1593,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.12: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.13: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
