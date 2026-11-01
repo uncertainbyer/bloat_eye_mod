@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.19 已部署（37479d5：收尾环改榴弹+引信射程），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.20 已部署（417fc1d：收尾环改吐根酊爆炸泪弹），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.25）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.26）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.19（五攻击轮换 + 收尾环改榴弹，37479d5）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.20（五攻击轮换 + 收尾环=吐根酊爆炸泪弹，417fc1d）**；
 **待用户实测——过即开工 M1.5 双形态序章**（§0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.19 已部署**（配平 311/311、双闸门过、md5 `d8599343`）；**待实测，过即开工 M1.5**；回退链 m1.18=`638186bf` / m1.17=`01605ee7` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.20 已部署**（配平 305/305、双闸门过、md5 `0571e9bd`）；**待实测，过即开工 M1.5**；回退链 m1.19=`d8599343` / m1.18=`638186bf` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,15 +32,14 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.19**（待用户开游戏）：68.1/68.1.1 各一轮——
-   **收尾环改榴弹**：`volley ring fired ... bolts=18` 弹体是黑色榴弹（variant 1），慢速外扩
-   60 帧后**原地爆炸**（`ring boom f=.. age=60 ok=true pos=..` ×18，Isaac.Explode 标准爆炸
-   视觉+伤害 2）；榴弹触碰无伤；射程 = 5.5×60 ≈ 330px（要更远加 `volleyRingFuseFrames`）。
-   ⚠ 风险备案：variant 1 若有引擎内建行为（同 m1.7 variant 2 秒死先例）——弹体提前消失/不爆炸，
-   把 `ring boom` 行的有无发我，备选方案=退回泪弹视觉+自管理爆炸点。
+2. **实测 m1.20**（待用户开游戏）：68.1/68.1.1 各一轮——
+   **收尾环=吐根酊爆炸泪弹**：`volley ring fired ... bolts=18` 弹体绿色（吐根酊绿 0.5,0.9,0.4）、
+   抛物线飞行约 60 帧 ≈ 330px 后**落地自爆**（引擎 TEAR_EXPLOSIVE 自管，无自管引信）；
+   弹与爆炸伤害 2；观感对齐绿 boss 原版吐根酊攻击。
+   射程/弧度调 `volleyRingLobUp`（上抛，绝对值越大越高越远）/ `volleyRingLobAccel`（下落加速度）。
    其余照旧：十字预警线（贴线不掉血）、震波门槛、真空吸、`invuln=yes`、圈色/弹色、
    尸体正常播 Death、零报错。
-3. **M1.5 双形态序章**（m1.19 实测通过即开工）：Peep 加强版 3.5k 序章 → 眼睛弹出过渡
+3. **M1.5 双形态序章**（m1.20 实测通过即开工）：Peep 加强版 3.5k 序章 → 眼睛弹出过渡
    （`ShakeScreen(12,10)`）→ Bloat 神格化登场；门锁/血条交接；设计全文 `PLAN_bloat_final_boss.md`
    §三·补。前置探路：自定义挑战 + 自定义房间支持验证。
 4. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
@@ -56,14 +55,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 311/311 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 305/305 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 37479d5 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 417fc1d 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `d8599343`（1,818 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `0571e9bd`（1,789 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m119.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m120.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1260,6 +1259,20 @@ crossBase/crossAimLasers（死亡释放时预警线按 Timeout ≤0.9s 自然过
   行为（variant 1 内建风险，同 m1.7 variant 2 秒死先例），弹体先没则本轮跳过——恒单次爆炸；
 - **射程** = `volleyRingSpeed(5.5) × 引信(60)` ≈ 330px（慢速不变依旧跑得赢，引信加帧=更远）。
 **部署**：md5 `d8599343`（1,818 行）src==dst；git 37479d5。**Lua 需重启游戏生效。**
+
+### 10.26 m1.20：收尾环改吐根酊式爆炸泪弹（纠正 m1.19）（2026-11-01，待实测；过即开工 M1.5）
+
+**用户纠错**：m1.19 的"榴弹"做错了——不是炸弹实体（variant 1），应该是
+**TEARFLAG(12) TEAR_EXPLOSIVE 爆炸泪弹**（吐根酊机制，引擎自带落地引爆），
+颜色 `Color(0.5,0.9,0.4,1)`（吐根酊绿）；并提示**绿 boss 原版自己就有同款吐根酊攻击**可参考
+（用户附了泪弹参数参考表 `泪弹参数.txt`——EntityTear 字段清单）。
+**实现**：环弹回归 variant 0 泪弹 + `params.TearFlags = TEARFLAG_EXPLOSIVE`
+（枚举缺失兜底 1<<12，同 RING_SUBTYPE 防呆）+ 指定吐根酊绿 +
+抛物线（`FallingSpeedModifier=-12` 上抛 / `FallingAccelModifier=0.4` 下落 → 飞行 60 帧 ≈ 330px，
+射程/弧度 = CFG 两键可调）。**爆炸完全由引擎接管**：m1.19 的自制引信（POST_UPDATE 轮询、
+Isaac.Explode、isRingGrenade/ringFuse/ringOwner 标记、volleyRingVariant/FuseFrames/BoomDamage 键）
+全部撤销；触碰伤害恢复 volleyDamage。
+**部署**：md5 `0571e9bd`（1,789 行）src==dst；git 417fc1d。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
