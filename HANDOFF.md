@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.17 已部署（f8dcce3：幻影矢收尾全向环形弹），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.18 已部署（7050ffc：十字预警线 + 环弹减速），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.23）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.24）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.17（五攻击轮换 + 幻影矢收尾全向环，f8dcce3）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.18（五攻击轮换 + 十字预警线 + 环弹减速，7050ffc）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.17 已部署**（配平 293/293、双闸门过、md5 `01605ee7`）；**待实测**；回退链 m1.16=`37babb1a` / m1.15=`35c3443d` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.18 已部署**（配平 304/304、双闸门过、md5 `638186bf`）；**待实测**；回退链 m1.17=`01605ee7` / m1.16=`37babb1a` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,12 +32,12 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.17**（待用户开游戏）：68.1/68.1.1 各一轮——
-   **幻影矢收尾环**：`volley fired` ×3（扇面 0/+18/-18°）→ `volley ring fired ... bolts=18 phase=..`
-   （360° 均分、随机相位；窗口 46→60 帧），弹色/标记/豁免与扇面弹一致（`markVolleyBolt` 覆盖）；
-   **震波门槛**：满血跳跃落地不放环、66% 以下才放；**真空吸附**：`vacuum start ... pull=0.9` →
-   被拽 2 秒 → `vacuum end -> burst charge` → 环爆；其余照旧（贴线不掉血、`invuln=yes`、
-   圈色/弹色、十字红脉冲、尸体正常播 Death、零报错）。吸力手感不对调 `CFG.vacuumPull`（0.6~1.5）。
+2. **实测 m1.18**（待用户开游戏）：68.1/68.1.1 各一轮——
+   **十字预警线**：`cross start ... base=..` 后出现 4 条细红线（0.8 秒，角度=束起始角）→
+   `cross fired`（束从预警线位置喷出并旋转）→ 贴预警线**不掉血**（`blocked aim-laser damage`）；
+   **收尾环减速**：`volley ring fired ... bolts=18` 的环弹肉眼慢一半（`volleyRingSpeed=5.5`，
+   径向可跑赢）；其余照旧：震波门槛、真空吸、贴线不掉血、`invuln=yes`、圈色/弹色、
+   尸体正常播 Death、零报错。
 3. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
    → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
    （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
@@ -51,14 +51,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 293/293 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 304/304 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 f8dcce3 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 7050ffc 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `01605ee7`（1,715 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `638186bf`（1,771 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m117.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m118.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1225,6 +1225,23 @@ renderChargeOverlay 的脉冲分支把 crossCharge/cross 纳入（绿变体 over
 窗口 46→60 帧容纳。弹色/伤害/`markVolleyBolt` 即时打标/压制豁免全复用幻影矢管线
 （环弹同样出生在头部原点 EPS 内，INIT 打标天然覆盖）。`volleyRingCount=0` 可关。
 **部署**：md5 `01605ee7`（1,715 行）src==dst；git f8dcce3。**Lua 需重启游戏生效。**
+
+### 10.24 m1.18：十字预警线（0.8 秒）+ 收尾环弹速减半（2026-11-01，待实测）
+
+**用户指定两条**：①四向硫磺火喷射前加 0.8 秒预警线；②收尾全向环弹速慢一半（不好躲）。
+
+**① 十字预警线**：`crossChargeFrames 30→24`（0.8 秒）；`startCross` 先掷 `d.crossBase`
+（0~89 随机），按 `base + k*90°` 放 4 条 THIN_RED 预警线——**完整镜像扫掠预警线写法**：
+无条件脱钩（Source=nil + pcall 回退挂 boss，伤害归属到激光本体 TAKE_DMG 才拦得住）、
+逐帧 `holdAimLaser` 钉伤害/限长/角度（crossCharge 分支新增保持循环，POST_LASER_UPDATE
+③ 分支按 isAim 兜底）、`Timeout = crossChargeFrames + 10`。`fireCross` 开喷即拆预警线、
+束沿用同一 `crossBase`（预警线指哪束就从哪喷）+ 随机转向。`clearWindowState` 补清
+crossBase/crossAimLasers（死亡释放时预警线按 Timeout ≤0.9s 自然过期，伤害被拦）。
+
+**② 环弹减速**：新增 `CFG.volleyRingSpeed = 5.5`（fan 弹 11 的一半；5.5 < 玩家 6px/帧，
+径向跑得赢）；fireVolley ring 模式改用该键，fan 弹仍用 volleySpeed。
+
+**部署**：md5 `638186bf`（1,771 行）src==dst；git 7050ffc。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
