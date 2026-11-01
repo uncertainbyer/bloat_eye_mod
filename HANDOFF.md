@@ -1,21 +1,21 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.26 已部署（b5ab9b4：换体防软锁 + Peep 召唤眼吐泪），待用户实测**；收尾环爆炸挂起等遥测；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01 深夜收尾：**m1.27——M1.5 双形态全链路实测通过；收尾环自管爆炸已通（bd 修复后应 18/18）**；明天（11-02）新对话从 §〇 接手；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.32）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.33）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.26（M1.5：换体防软锁 + Peep 召唤眼吐泪射手，b5ab9b4）**；
-**待用户实测**。收尾环爆炸**挂起**（m1.23 遥测已就位，见 §0.3 第 3 条）。多写入者事故留档见 §10.13；
-**bloat_apocalypse/main.lua 归本对话独家负责**。
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.27（M1.5 双形态全链路实测通过：Peep(68.0) 3.5k + 召唤眼射手 → 换体（眼睛+屏震）→ Bloat(68.1) 7.5k 全套攻击；收尾环自管爆炸已通 7/7，bd 修复后应 18/18）**。
+**明天（11-02）**：复核收尾环 18/18 → M1.5 演出打磨 / M4 前置探路（见 §0.3）。多写入者事故留档见 §10.13；
+**bloat_apocalypse/main.lua 归新对话独家负责**。
 
 ### 0.1 部署态（本会话核实）
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.26 已部署**（配平 336/336、双闸门过、md5 `e132f991`）；**待实测 M1.5**；回退链 m1.25=`752fee10` / m1.24=`61757ca5` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.27 已部署**（配平 333/333、双闸门过、md5 `02c93863`）；双形态已实测；回退链 m1.26=`e132f991` / m1.25=`752fee10` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -25,44 +25,34 @@
 其恢复行为合理）。结果：工作树 = m1.6 干净态；本会话的 m1.7 改动丢失（未提交），**脚本可重放**。
 **教训：两个会话不能同时写同一个文件——归属必须先声明**（详见 §10.13）。
 
-### 0.3 当前待办（按优先级）
+### 0.3 明天（11-02）该做的事（按优先级）
 
-1. ~~重放 m1.7~~ **✅ 已完成（c01691d，2026-10-31 深夜）**：checkout 基线（md5 `c62f3e17`，与 §10.13
-   事故前记录一致）→ `patch_m17b.py`（自校验阈值 90B→240B 修复后跑通）→ **孤儿清除**（重写块
-   `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
-   已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
-   src==dst）→ 提交推送。
-2. **实测 m1.26 M1.5**（待用户开游戏）：控制台 **`spawn 68.0`**（Peep）——
-   3.5k 血、原版机动 AI；**降血阈值弹出的眼睛（68.10.x）会每 3 秒朝玩家吐绿色泪弹**
-   （`eye shooter armed` ×N + `eye shooter fire` 循环）；打到致死 → `peep form down` →
-   Peep 消失 + 眼睛弹出 + 大屏震 → 1.5 秒后 Bloat 登场（`bloat form enters ... hp=7500`）
-   ——**换体现在与眼睛存亡解耦**：眼睛被玩家打死也照常换体（防软锁）；
-   召唤眼换体后继续射击；打死 Bloat = 正常结算。
-3. **收尾环爆炸挂起**（m1.19→m1.23 四轮未通，用户指示先做 M1.5）：m1.23 遥测已就位——
-   下次日志里的 `ring tear f=.. h=.. fs=..` 行给出 Height/FallingSpeed 实际值，
-   据此调 `h<=6` 阈值或换方案；若 `h=..`/`fs=..` 为 nil 即该构建 EntityTear 缺成员，
-   改用 Position 差分或出生帧计数。
-4. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
-   → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
-   （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
-5. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
+1. **复核收尾环 18/18**（bd 修复后首测）：m1.26 实测 `ring boom ok=true` ×7——当时 INIT 标记
+   被 `bd` 空引用炸掉、只有 fireVolley 兜底段工作（18 发只标到 8 发）。m1.27 修复后应
+   `ring boom ok=true` ×18、零 `TearFlags` WARN（该路线已退役）。
+2. **M1.5 打磨候选**（骨架已验收，按观感挑）：换体演出细化（眼睛弹出→Bloat 登场的中间
+   动画/音效/登场演出）；Peep 阶段攻击增强（目前纯原版 AI + 召唤眼射手）。
+3. **M4 前置探路**（PLAN §四·补 ④ 拍板的召唤方式）：自定义挑战 + 自定义房间支持验证。
+4. **等拍板**：④ 月蛭砍不砍（§八 建议砍，简化版方案见 2026-11-01 对话记录）、数值加压、
+   apo metadata 版本对齐/发布（发布必须用户明确说「发布」，§九 红线）。
+5. 顺手回归：普通 68.1.0 直写路径（m00014，用户置后）。
 
 ### 0.4 等用户拍板（两条）
 
-- **④ 月蛭砍不砍**（§八 建议砍）。
+- **④ 月蛭砍不砍**（§八 建议砍；简化版"黑血凝块"方案已给：Leech 3.56 + 存活期 boss 缓回血）。
 - **apo metadata 版本对齐/发布时机**（发布必须用户明确说「发布」，见 §九 红线）。
 
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 336/336 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 333/333 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 b5ab9b4 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 1f4b505 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `e132f991`（1,958 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `02c93863`（1,953 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m126.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m127.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1376,6 +1366,33 @@ eye spawned`，日志齐）但 **Bloat 永不登场**；②原版 Peep 降血阈
 换体后眼睛存活继续射击（Spawner 失效不影响自身计时）。`eyeShooterEnabled` 可关。
 
 **部署**：md5 `e132f991`（1,958 行）src==dst；git b5ab9b4。**Lua 需重启游戏生效。**
+
+### 10.33 m1.27：M1.5 双形态全链路实测通过 + bd 修复（2026-11-01 深夜收尾，明天复核收尾环）
+
+**m1.26 实测（用户确认"好像是正常的"，日志 `log_20261101-234246.*` 548 行 bloat 行）——
+双形态全链路验证全绿**：
+- `peep form spawn f=21 hp=3500` → 原版机动 AI；
+- 阈值召唤眼：`eye shooter armed f=650 / f=1461`（两次降血阈值各一只 68.10.0），
+  `eye shooter fire` 严格每 90 帧（双眼光错 1 帧，独立计时正确）；
+- `peep form down f=1998 hp=8 amount=29.5`（致死拦截 ✓）→ `form transition start` +
+  无敌眼睛 → **45 帧整**（= formEyeFrames）→ `bloat form enters f=2043 hp=7500`；
+- Bloat 阶段：gate pass / window end / tier up 1&2 / jump shock ×4（落地帧触发 ✓）
+  全部照常；用户打至 2458/7500。
+
+**实测暴露的 bug（m1.27 修复，1f4b505）**：
+1. **完整日志 120 条 `main.lua:1243: attempt to index a nil value (global 'bd')`**——
+   m1.23 的环弹识别分支用了 `bd` 却**没声明** `local bd = b and b:GetData()`（引用全局 nil）→
+   volley 窗口内每发弹幕 INIT 都炸 → INIT 环弹标记形同虚设，只有 fireVolley 兜底段工作
+   → **收尾环只标到 8/18、只炸 7 发**（`ring boom ok=true` ×7，f=4010）。
+   修：`local bd = b and b:GetData()` + `if b and bd and bd.sweepState...`。
+   **教训：新变量引用前先声明——§10.4 "local function 先于调用"坑的变量版**。
+2. **TearFlags 双路线实证无效，正式退役**：ProjectileParams 无该成员（m1.21）；
+   EntityTear 打上后引擎对敌对泪弹**也不执行**落地爆炸（m1.22 实测 + 本轮 `TearFlags set
+   failed` WARN ×8——pcall 失败疑为 EntityTear 缺成员或浮点位运算）。爆炸全走自管引爆
+   （POST_PROJECTILE_UPDATE 轮询 Height/FallingSpeed，`ring boom ok=true` 实证）。
+   两处 pcall 移除，`TEARFLAG_EXPLOSIVE` 常量留档注释。
+
+**部署**：md5 `02c93863`（1,953 行）src==dst；git 1f4b505。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
