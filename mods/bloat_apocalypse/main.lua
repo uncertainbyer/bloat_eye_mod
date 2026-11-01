@@ -201,8 +201,9 @@ local CFG = {
     volleyRingSpeed      = 5.5,    -- m1.18：环弹速度（fan 弹的一半；5.5 < 玩家 6px/帧，径向可跑赢）
     volleyRingColor      = { 0.5, 0.9, 0.4, 1, 0, 0, 0 },
                            -- m1.20：环弹颜色（用户指定吐根酊绿，对齐绿 boss 原版爆炸泪）
-    volleyRingLobUp      = -12,    -- m1.20：环弹上抛初速（Z 轴；配下落加速度成抛物线，落地即炸）
-    volleyRingLobAccel   = 0.4,    -- m1.20：环弹下落加速度（飞行 ≈ 2×|LobUp|/Accel = 60 帧 ≈ 330px）
+    volleyRingLobUp      = -6,     -- m1.21b：环弹上抛初速（Z 轴）——用户指出 -12 会飞出视野顶；
+                                     -- -6/0.3 → 飞行约 40 帧 ≈ 220px，峰高约 60px 全程可见
+    volleyRingLobAccel   = 0.3,    -- m1.21b：环弹下落加速度（飞行 ≈ 2×|LobUp|/Accel 帧）
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
