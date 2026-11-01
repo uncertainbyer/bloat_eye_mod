@@ -143,6 +143,8 @@ local CFG = {
     -- ---- 落地震波 + 旋转十字（m1.13） ----
     jumpShockEnabled     = true,   -- JumpDown 落地 → 放冲击环（复用环爆驱动；窗口外独立触发）
     jumpShockRings       = 1,      -- 每次落地放几圈（>1 时按 burstRingSpacing 错开出现）
+    jumpLandFrame        = 28,     -- JumpDown 动画落地帧（0-based；anm2 第 29 帧 = 触地压扁关键帧，
+                                   -- 之后还有 ~38 帧摇晃 AI 才退 state 7 —— 按状态退出判定会偏晚）
     crossEnabled         = true,   -- 轮换加入旋转十字
     crossChargeFrames    = 30,     -- 张嘴预警（30帧=1秒，复用蓄力脉冲观感）
     crossWindowFrames    = 150,    -- 十字旋转窗口（150帧=5秒，束寿命=Timeout）
@@ -934,6 +936,16 @@ local function sweepEnforce(npc)
         d.animT = (d.animT or 0) + 1
         local span = CFG.sweepAnimLoopTo - CFG.sweepAnimLoopFrom + 1
         f = CFG.sweepAnimLoopFrom + ((d.animT - 1) % span)
+        -- m1.14：十字旋转期 boss 保持蓄力红脉冲（用户指定）——普通直写；引擎染色变体走 POST_RENDER
+        if d.sweepState == "cross" then
+            local pulse = 0.5 + 0.5 * math.sin(npc.FrameCount * 0.5)
+            local g = CFG.sweepPulseTintG
+            local off = CFG.sweepPulseOffsetMin
+                + (CFG.sweepPulseOffsetMax - CFG.sweepPulseOffsetMin) * pulse
+            if not d.useOverlay then
+                spr.Color = Color(1, g, g, 1, off, 0, 0)
+            end
+        end
     end
     spr:SetFrame(f)
 end
@@ -945,7 +957,8 @@ end
 local function applyTierTint(boss)
     local d = boss:GetData()
     if not d.hpTier or d.hpTier < 1 then return end
-    if d.sweepState == "charge" or d.sweepState == "burstCharge" then return end -- 蓄力脉冲优先
+    if d.sweepState == "charge" or d.sweepState == "burstCharge"
+       or d.sweepState == "crossCharge" or d.sweepState == "cross" then return end -- 蓄力/十字脉冲优先
     if d.useOverlay then return end
     local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
     boss:GetSprite().Color = Color(c[1], c[2], c[3], 1, c[4], c[5], c[6])
@@ -1071,16 +1084,30 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
         return
     end
 
-    -- 落地震波（m1.13）：JumpDown（state 7）结束 = 落地 → 放冲击环。
-    -- 复用环爆驱动（spawnBurstRing），窗口外独立触发；窗口内不触发（boss 被钉死不会真跳）。
-    local curState = npc.State
-    if CFG.jumpShockEnabled and d.sweepState == nil and d.apoPrevState == 7
-       and curState ~= 7 and curState ~= 6 and nearestPlayer(npc) then
+    -- 落地震波（m1.14 修时机）：m1.13 按"state 7 结束"判定实测偏晚——JumpDown 动画 67 帧，
+    -- 触地压扁在落地帧（jumpLandFrame，0-based），之后还有 ~38 帧摇晃 AI 才退 state 7。
+    -- 改为"动画帧到达落地帧"触发；整跳没等到落地帧时回退 state 7 结束补发（比漏发好）。
+    local landedNow = false
+    if npc.State == 7 or npc:GetSprite():GetAnimation() == "JumpDown" then
+        local okF, fr = pcall(function() return npc:GetSprite():GetFrame() end)
+        if okF and fr >= CFG.jumpLandFrame then
+            landedNow = true
+        end
+    elseif d.apoPrevState == 7 and npc.State ~= 6 and not d.jumpShockFired then
+        landedNow = true
+    end
+    if npc.State ~= 7 and npc:GetSprite():GetAnimation() ~= "JumpDown" then
+        d.jumpShockFired = nil  -- 跳跃彻底结束 → 重新武装（落地帧之后每帧 landedNow 都为真，靠它只发一次）
+    end
+    if CFG.jumpShockEnabled and d.sweepState == nil and landedNow
+       and not d.jumpShockFired and nearestPlayer(npc) then
+        d.jumpShockFired = true
         d.jumpShockLeft = CFG.jumpShockRings
         d.jumpShockT = 0
-        log("jump shock trigger f=%d state=%d->%d", frame(), d.apoPrevState, curState)
+        log("jump shock trigger f=%d state=%d landedBy=%s", frame(), npc.State,
+            tostring(npc.State == 7))
     end
-    d.apoPrevState = curState
+    d.apoPrevState = npc.State
     if (d.jumpShockLeft or 0) > 0 then
         local st = d.jumpShockT or 0
         if st <= 0 then
@@ -1532,7 +1559,9 @@ local function renderChargeOverlay()
         local boss = ent:ToNPC()
         if boss then
             local d = boss:GetData()
-            if not boss:IsDead() and d.hpTier and d.hpTier >= 1 and d.useOverlay and d.sweepState ~= "charge" then
+            if not boss:IsDead() and d.hpTier and d.hpTier >= 1 and d.useOverlay
+               and d.sweepState ~= "charge" and d.sweepState ~= "crossCharge"
+               and d.sweepState ~= "cross" then
                 -- 血量分档染色（overlay 变体）：66% 暗红 / 33% 白热，蓄力期让位给脉冲
                 local spr = boss:GetSprite()
                 local c = (d.hpTier == 2) and CFG.tierTintHot or CFG.tierTintDark
@@ -1548,7 +1577,8 @@ local function renderChargeOverlay()
                     overlayBroken = true
                     log("ERROR: tier overlay RenderLayer failed -> tier tint disabled")
                 end
-            elseif not boss:IsDead() and d.sweepState == "charge" and d.useOverlay then
+            elseif not boss:IsDead() and d.useOverlay
+               and (d.sweepState == "charge" or d.sweepState == "crossCharge" or d.sweepState == "cross") then
                 local spr = boss:GetSprite()
                 if not spr or type(spr.RenderLayer) ~= "function" then
                     overlayBroken = true
@@ -1593,7 +1623,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.13: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.14: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
