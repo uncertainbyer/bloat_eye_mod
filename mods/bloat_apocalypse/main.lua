@@ -78,7 +78,8 @@ local mod = RegisterMod("Bloat Apocalypse", 1)
 
 local BOSS_TYPE, BODY_VARIANT = 68, 1
 local EYE_VARIANT = 11              -- 只用于"窗口内压制吐眼"
-local PEEP_TYPE = 5                 -- M1.5 序章形态（Peep 加强版）
+local PEEP_VARIANT = 0              -- M1.5 序章形态（68.0 = Peep；Bloat = 68.1，同一家族——
+                                    -- entities2.xml: 068.000_Peep.anm2 / 068.001_The Bloat.anm2）
 local enforceFallback = true
 
 -- 可调参数 ------------------------------------------------------------
@@ -89,7 +90,7 @@ local CFG = {
     applyHealthOverride   = false,  -- 骨架期 false：保持原版血量，方便快速跑完测试循环
 
     -- ---- M1.5 双形态序章 ----
-    dualFormEnabled       = true,   -- Peep 序章 → 换体 Bloat；false = 只出 Bloat（现状）
+    dualFormEnabled       = true,   -- Peep(68.0) 序章 → 换体 Bloat(68.1)；false = 只出 Bloat（现状）
     peepFormHp            = 3500,   -- Peep 序章血量（PLAN §四·补 决策 ②：3.5k）
     formEyeFrames         = 45,     -- 换体演出：眼睛弹出后在场的帧数（45帧=1.5秒）
     -- ---- 攻击节奏 ----
@@ -1135,8 +1136,8 @@ end
 
 -- 眼睛（68.11）在窗口内被吐出 → 直接清掉（"期间不进行其他攻击"）
 mod:AddCallback(ModCallbacks.MC_POST_NPC_INIT, function(_, npc)
-    -- m1.24：M1.5 序章——Peep 加强版（血量接管 + 形态锚标记；AI 完全原版=阶段 1 机动）
-    if CFG.dualFormEnabled and npc.Type == PEEP_TYPE and npc.Variant == 0 then
+    -- m1.25：M1.5 序章——Peep(68.0) 加强版（血量接管 + 形态锚标记；AI 完全原版=阶段 1 机动）
+    if CFG.dualFormEnabled and npc.Type == BOSS_TYPE and npc.Variant == PEEP_VARIANT then
         pcall(function()
             npc.MaxHitPoints = CFG.peepFormHp
             npc.HitPoints = CFG.peepFormHp
@@ -1518,8 +1519,8 @@ if ModCallbacks.MC_POST_UPDATE then
                 if boss:GetData().sweepState then anyWindow = true end
             end
         end
-        -- m1.24：M1.5 换体序列——Peep 被致死拦截 → 眼睛弹出+屏震 → formEyeFrames 后 Bloat 登场
-        for _, ent in ipairs(Isaac.FindByType(PEEP_TYPE, 0, -1)) do
+        -- m1.25：M1.5 换体序列——Peep(68.0) 被致死拦截 → 眼睛弹出+屏震 → formEyeFrames 后 Bloat 登场
+        for _, ent in ipairs(Isaac.FindByType(BOSS_TYPE, PEEP_VARIANT, -1)) do
             local peep = ent:ToNPC()
             local pd = peep and peep:GetData()
             if peep and pd and pd.apoFormDown and not pd.apoFormStarted then
@@ -1757,8 +1758,9 @@ if ModCallbacks.MC_ENTITY_TAKE_DMG then
                     return false
                 end
             end
-            -- ③ M1.5：Peep 致死一击拦截（Peep 别真死——真死会触发 boss 房结算/开门）
-            if CFG.dualFormEnabled and etype == PEEP_TYPE
+            -- ③ M1.5：Peep(68.0) 致死一击拦截（Peep 别真死——真死会触发 boss 房结算/开门）
+            if CFG.dualFormEnabled and etype == BOSS_TYPE
+               and (entity.Variant or 0) == PEEP_VARIANT
                and entity:GetData().apoPeepForm
                and (entity.HitPoints or 0) - (amount or 0) <= 0 then
                 entity:GetData().apoFormDown = frame()
@@ -1896,7 +1898,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.24: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.25: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
