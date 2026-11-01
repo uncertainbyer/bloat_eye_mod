@@ -1,21 +1,21 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.23 已部署（f5484d9：修环弹 boom 数据被 INIT 打标跳过），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.24 已部署（1fb152d：M1.5 双形态序章骨架），待用户实测**；收尾环爆炸挂起等遥测；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.29）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.30）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.23（五攻击轮换 + 环弹落地自爆（boom 数据修复 + 遥测），f5484d9）**；
-**待用户实测——过即开工 M1.5 双形态序章**（§0.3 第 3 条）。多写入者事故留档见 §10.13；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.24（M1.5 双形态序章骨架：Peep 3.5k → 眼睛弹出+屏震 → Bloat 7.5k），1fb152d）**；
+**待用户实测**。收尾环爆炸**挂起**（m1.23 遥测已就位，见 §0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
 ### 0.1 部署态（本会话核实）
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.23 已部署**（配平 317/317、双闸门过、md5 `442905a7`）；**待实测，过即开工 M1.5**；回退链 m1.22=`92277701` / m1.21b=`4a329e08` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.24 已部署**（配平 327/327、双闸门过、md5 `61757ca5`）；**待实测 M1.5 骨架**；回退链 m1.23=`442905a7` / m1.22=`92277701` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,16 +32,15 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.20**（待用户开游戏）：68.1/68.1.1 各一轮——
-   **收尾环=吐根酊爆炸泪弹**：`volley ring fired ... bolts=18` 弹体绿色（吐根酊绿 0.5,0.9,0.4）、
-   抛物线飞行约 60 帧 ≈ 330px 后**落地自爆**（引擎 TEAR_EXPLOSIVE 自管，无自管引信）；
-   弹与爆炸伤害 2；观感对齐绿 boss 原版吐根酊攻击。
-   射程/弧度调 `volleyRingLobUp`（上抛，绝对值越大越高越远）/ `volleyRingLobAccel`（下落加速度）。
-   其余照旧：十字预警线（贴线不掉血）、震波门槛、真空吸、`invuln=yes`、圈色/弹色、
-   尸体正常播 Death、零报错。
-3. **M1.5 双形态序章**（m1.20 实测通过即开工）：Peep 加强版 3.5k 序章 → 眼睛弹出过渡
-   （`ShakeScreen(12,10)`）→ Bloat 神格化登场；门锁/血条交接；设计全文 `PLAN_bloat_final_boss.md`
-   §三·补。前置探路：自定义挑战 + 自定义房间支持验证。
+2. **实测 m1.24 M1.5 骨架**（待用户开游戏）：控制台 `spawn 5.0`（Peep）——
+   血量应为 3.5k（`peep form spawn ... hp=3500`）、AI 原版机动；打到致死 → `peep form down` →
+   Peep 消失 + **眼睛弹出 + 大屏震**（12,10）→ 1.5 秒后眼睛退场、**Bloat 登场**
+   （`bloat form enters ... hp=7500`，血条重置、M1 七件套攻击全部照常）→ 打死 Bloat = 正常结算。
+   已知副作用：过渡眼睛是 68.11，玩家贴近会触发眼睛 mod 的环（1.5 秒内，可接受演出）。
+3. **收尾环爆炸挂起**（m1.19→m1.23 四轮未通，用户指示先做 M1.5）：m1.23 遥测已就位——
+   下次日志里的 `ring tear f=.. h=.. fs=..` 行给出 Height/FallingSpeed 实际值，
+   据此调 `h<=6` 阈值或换方案；若 `h=..`/`fs=..` 为 nil 即该构建 EntityTear 缺成员，
+   改用 Position 差分或出生帧计数。
 4. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
    → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
    （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
@@ -55,14 +54,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 305/305 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 327/327 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 417fc1d 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 1fb152d 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `0571e9bd`（1,789 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `61757ca5`（1,907 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m120.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m124.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1327,6 +1326,24 @@ TEAR_EXPLOSIVE 落地爆炸**（原版绿 boss 同款攻击的爆炸走 C++ 内�
 ③新增环弹遥测（age%10 打 `ring tear f=.. h=.. fs=..`）——Height/FallingSpeed 的实际取值与
 语义（加法/乘法）没实证过，再不炸靠这个校准 `h<=6` 阈值。
 **部署**：md5 `442905a7`（1,839 行）src==dst；git f5484d9。**Lua 需重启游戏生效。**
+
+### 10.30 m1.24：M1.5 双形态序章骨架（2026-11-01，待实测）
+
+用户指示：收尾环挂起（遥测在位），开工 M1.5。
+**实现（PLAN §三·补 的骨架落地，三个坑全部处理）**：
+- **Peep 加强版**：`spawn 5.0` → NPC_INIT 血量接管 3500（`peepFormHp`）+ `apoPeepForm` 锚；
+  AI 完全原版（坑 ③：阶段 1 机动不钉死）；
+- **坑 ①（Peep 别真死）**：TAKE_DMG 新增 ③ 分支——Peep 致死一击 `HitPoints-amount<=0` 时
+  return false 拦截 + 打 `apoFormDown`（真死会触发 boss 房结算/开门，门锁就废了）；
+- **坑 ②（血条换体重置）**：换体是"移除旧实体 + spawn 新实体"，血条天然重置；
+- **换体序列**（POST_UPDATE）：Peep 移除 → 生成**无敌 68.11 眼睛**（弹出视觉）+
+  `ShakeScreen(12,10)`（Mama Mega 同款）→ `formEyeFrames(45)` 后眼睛退场 →
+  `spawnBloatForm()`：spawn 68.1 + 显式接管 `bossMaxHp(7.5k)` + `apoBloatForm` 标记
+  ——M1 全套攻击/压制/轮换对它自动生效（boss 分支按 Type+Variant 认领）；
+- **软锁防护**：眼睛生成失败 → 立即直换 Bloat（否则 boss 没了门不开）；
+- **已知副作用（留档）**：过渡眼睛是 68.11 → 红线眼睛 mod 会对贴近的玩家发环（1.5 秒内，
+  可接受演出）；Peep 死亡拦截后若换体流程异常，Peep 残血留在场上（可继续打，会再触发拦截）。
+**部署**：md5 `61757ca5`（1,907 行）src==dst；git 1fb152d。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
