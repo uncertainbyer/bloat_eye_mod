@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.21b 已部署（42c34e0：修收尾环静默失败 + 弧线压低），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.22 已部署（fab2a76：环弹落地自爆自管），待用户实测；实测过=开工 M1.5 双形态序章**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.27）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.28）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.21b（五攻击轮换 + 收尾环吐根酊泪弹（TearFlags 修复 + 弧线压低），42c34e0）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.22（五攻击轮换 + 环弹落地自爆自管，fab2a76）**；
 **待用户实测——过即开工 M1.5 双形态序章**（§0.3 第 3 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.21b 已部署**（配平 308/308、双闸门过、md5 `4a329e08`）；**待实测，过即开工 M1.5**；回退链 m1.21=`2e37689` / m1.20=`0571e9bd` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.22 已部署**（配平 313/313、双闸门过、md5 `92277701`）；**待实测，过即开工 M1.5**；回退链 m1.21b=`4a329e08` / m1.20=`0571e9bd` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -1299,6 +1299,21 @@ EPS 容差内）→ 逃过窗口压制、被当作我方弹计数/追踪。m1.9 
 
 **部署**：md5 `4a329e08` src==dst；git 42c34e0。**Lua 需重启游戏生效。**
 **经验**：①排错先看完整日志再看 sidecar；②ProjectileParams 缺 TearFlags → 用 EntityTear.TearFlags 补。
+
+### 10.28 m1.22：环弹落地自爆自管（2026-11-01，待实测；过即开工 M1.5）
+
+**用户实测**：m1.21b 的 18 发绿泪弹抛物线正常飞出（全程可见），但**落地没有爆炸**。
+**判定**：TearFlags 已成功打上（无 WARN）、环正常发射——**引擎对敌对泪弹不触发
+TEAR_EXPLOSIVE 落地爆炸**（原版绿 boss 同款攻击的爆炸走 C++ 内部参数，Lua 侧打的标签
+引擎不认；泪弹到 Height≤0 被引擎静默移除）。
+**修法**：自管落地引爆——POST_PROJECTILE_UPDATE（m1.20 轮日志证明其对 FireProjectiles 弹
+**有**触发，推翻 §10.11 的"从不触发"记录——那是 Isaac.Spawn 裸弹时代）轮询标记环弹
+（`isRingBoom`，markVolleyBolt/fireVolley 双路打标带 ringOwner/ringBoomDmg）：
+`FallingSpeed > 0 且 Height <= 6`（触地前一拍）→ `Isaac.Explode(pos, owner, 2)` + Remove
+——抢先于引擎静默消亡，恒单次爆炸。Isaac.Explode/Height/FallingSpeed 全 pcall 护栏。
+重新加回 `CFG.volleyRingBoomDamage = 2`。**顺带补上 m1.21 漏升的版本串 → m1.22。**
+
+**部署**：md5 `92277701`（1,823 行）src==dst；git fab2a76。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
