@@ -136,9 +136,9 @@ local CFG = {
     burstRingMaxRadius   = 260,    -- 圈扩张终点（像素）
     burstRingGraceFrames = 10,     -- 生成后前 10 帧≈0.33秒无伤害（与扫掠同款规则）
     burstRingDamage      = 2,      -- 碰撞伤害（2 = 一整颗红心）
-    burstRingTint        = { 1, 0.10, 0.10, 1.00, 0.25, 0, 0 },
-                           -- m1.11：普通 68.1.0 的圈色（血红，只写给普通变体）。
-                           -- THICK_RED+RING 原生渲染是 Maw 黑圈；绿变体不写 = 引擎绿圈（逐帧直写实测会盖掉它）
+    burstRingTint        = { 1, 0.20, 0.20, 1.00, 0.45, 0.05, 0.05 },
+                           -- m1.12：普通 68.1.0 的圈色（硫磺火红，只写给普通变体；绿变体不写=引擎绿圈）
+                           -- THICK_RED+RING 原生渲染是 Maw 黑圈，靠乘红+红光叠加提亮成火红
 
     aimHoldFrames         = 210,
     -- ---- 强制动画时间轴（anm2 实测：AttackAlt01 = 双臂外张+大张嘴的喷吐循环）----
@@ -1453,7 +1453,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.11: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.12: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
