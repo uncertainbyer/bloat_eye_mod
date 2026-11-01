@@ -137,8 +137,8 @@ local CFG = {
     burstRingGraceFrames = 10,     -- 生成后前 10 帧≈0.33秒无伤害（与扫掠同款规则）
     burstRingDamage      = 2,      -- 碰撞伤害（2 = 一整颗红心）
     burstRingTint        = { 1, 0.10, 0.10, 1.00, 0.25, 0, 0 },
-                           -- m1.10：圈的颜色（血红）。THICK_RED+RING 原生渲染是 Maw 黑圈，
-                           -- 直写成血红（乘红 + 少量红光叠加）；绿变体被引擎染色盖住=保持绿圈
+                           -- m1.11：普通 68.1.0 的圈色（血红，只写给普通变体）。
+                           -- THICK_RED+RING 原生渲染是 Maw 黑圈；绿变体不写 = 引擎绿圈（逐帧直写实测会盖掉它）
 
     aimHoldFrames         = 210,
     -- ---- 强制动画时间轴（anm2 实测：AttackAlt01 = 双臂外张+大张嘴的喷吐循环）----
@@ -1241,10 +1241,13 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
         local t = math.min(d.age / CFG.burstRingLifeFrames, 1)
         laser.Radius = CFG.burstRingMinRadius + (CFG.burstRingMaxRadius - CFG.burstRingMinRadius) * t
         laser.CollisionDamage = (d.age > CFG.burstRingGraceFrames) and CFG.burstRingDamage or 0
-        -- m1.9：THICK_RED+RING 原生渲染就是 Maw 黑圈 → 逐帧直写硫磺火红（普通变体直写有效）；
-        -- 绿色变体的引擎染色优先级更高（写不进去）= 保持绿圈，绿 boss 绿圈故意保留
-        local rt = CFG.burstRingTint
-        laser:GetSprite().Color = Color(rt[1], rt[2], rt[3], rt[4], rt[5], rt[6], rt[7])
+        -- m1.11：圈色只写给普通变体（血红）。⚠ m1.9 起无条件逐帧直写，实测**会**覆盖引擎的
+        -- boss 色传播（绿圈变红）——对激光的染色传播是逐帧的，本回调写入在它之后所以能赢。
+        -- 绿变体（引擎染色）跳过写入 = 回退 m1.8 及以前的绿圈
+        if not bossEngineTinted(owner) then
+            local rt = CFG.burstRingTint
+            laser:GetSprite().Color = Color(rt[1], rt[2], rt[3], rt[4], rt[5], rt[6], rt[7])
+        end
         if d.age == CFG.burstRingGraceFrames + 1 then
             log("burst ring damage on f=%d idx=%s (age=%d radius=%.0f)",
                 frame(), tostring(d.burstIdx), d.age, laser.Radius)
@@ -1450,7 +1453,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.10: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.11: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
