@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.13 已部署（e6a4b58：新攻击落地震波 + 旋转十字），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.14 已部署（c66aed0：震波改落地帧触发 + 十字期红脉冲），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.19）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.20）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.13（四攻击轮换 sweep→burst→volley→cross + 落地震波，e6a4b58）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.14（四攻击轮换 + 震波落地帧触发 + 十字期红脉冲，c66aed0）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.13 已部署**（配平 274/274、双闸门过、md5 `4d1db4d1`）；**待实测**；回退链 m1.12=`d6597d88` / m1.11=`c2db75a3` / m1.10=`7a8fcce5` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.14 已部署**（配平 280/280、双闸门过、md5 `c2ea7cec`）；**待实测**；回退链 m1.13=`4d1db4d1` / m1.12=`d6597d88` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,12 +32,12 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.13**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血、骚扰眼无敌存活吐弹
-   （`invuln=yes`）、圈色（硫磺火红/绿）、弹幕随 boss 色、尸体正常播 Death，
-   **新攻击两条**：①boss 跳跃落地瞬间放冲击环（`jump shock trigger f=.. state=7->X` +
-   `burst ring spawn`，离得近要躲、外扩可跑赢）；②轮换出现旋转十字（`cross start` → `cross fired
-   ... dir=±1 n=4/4` → 张嘴 1 秒 → 4 束恒速旋转 5 秒 → `cross damage on` → 窗口结束；
-   90° 豁口跟着转，顺豁口走位可躲）；四攻击轮换 gate pass 行 attack 字段轮到 cross。
+2. **实测 m1.14**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血、骚扰眼无敌存活吐弹
+   （`invuln=yes`）、圈色（硫磺火红/绿）、弹幕随 boss 色、尸体正常播 Death、
+   **震波时机**：boss 脚一沾地（触地压扁帧）环就出现（`jump shock trigger ... landedBy=true`，
+   不再等 ~38 帧摇晃；若仍偏早/偏晚调 `CFG.jumpLandFrame` ±1）、
+   **十字**：`cross start` → 张嘴 1 秒**红脉冲** → `cross fired ... dir=±1 n=4/4` → 5 秒旋转期
+   **boss 保持红脉冲**（绿变体走 overlay）→ 窗口结束复位；其余照 §0.3 旧判据。
 3. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
    → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
    （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
@@ -51,14 +51,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 274/274 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 280/280 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 e6a4b58 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 c66aed0 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `4d1db4d1`（1,604 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `c2ea7cec`（1,634 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m113.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m114.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1163,6 +1163,25 @@ purgeBossLasers / ⓪ foreignLog / ① 压制 / startCharge 与 startBurst 的�
 另：工作树 main.lua 现为 CRLF/混合行尾（autocrlf 所致，与旧"LF"注不符），运行无碍、md5 一致即正确。
 
 **判据**：见 §0.3 第 2 条。**部署**：md5 `4d1db4d1`（1,604 行）src==dst；git e6a4b58。**Lua 需重启游戏生效。**
+
+### 10.20 m1.14：震波改落地帧触发（修延迟）+ 十字期红脉冲（2026-11-01，待实测）
+
+**用户实测两条反馈**：①震波应在落地瞬间，实测晚了一小会；②十字发射时 boss 要变红。
+
+**① 震波延迟根因（anm2 解码）**：m1.13 按"state 7 退出"判定，但 JumpDown 动画 67 帧里
+触地只是中间点——**落地帧（0-based 28）= body 层 Y 回正 + XScale160/YScale40 压扁关键帧**
+（anm2 第 29 帧，1-based），之后还有 ~38 帧的摇晃收尾（Y ±2 振荡、Delay 12/11 的长帧）
+AI 才退出 state 7。JumpDown 里唯一的 Trigger 是 frame 28 的 Shoot（半空吐弹），没有落地事件。
+**修法**：触发条件改为 `State==7 且 GetFrame() >= CFG.jumpLandFrame(28)`（CFG 可调，±1 校准）；
+per-jump 锁存 `d.jumpShockFired`（落地帧之后每帧条件都为真，靠它只发一次，anim 离开 JumpDown
+重新武装）；state 7 结束作**兜底补发**（整跳没等到落地帧时，比漏发好）。
+
+**② 十字红脉冲**：`cross` 旋转期在 sweepEnforce else 分支直写蓄力同款红脉冲（普通 68.1.0）；
+`applyTierTint` 与 renderChargeOverlay 的 tier 分支给 crossCharge/cross **让位**（tier 色不盖脉冲）；
+renderChargeOverlay 的脉冲分支把 crossCharge/cross 纳入（绿变体 overlay 脉冲——顺带补上了
+绿变体 crossCharge 预警期的脉冲缺口）。窗口结束 resetBossColor 复位照旧（死亡释放同）。
+
+**部署**：md5 `c2ea7cec`（1,634 行）src==dst；git c66aed0。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
