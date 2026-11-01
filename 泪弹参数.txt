@@ -1,0 +1,21 @@
+参数类型	参数名称	中文名称	备注
+float	Height	高度
+float	FallingSpeed	下落速度
+float	FallingAcceleration	下落加速度
+float	Scale	尺寸
+TearFlags	TearFlags	眼泪标签	用于定义眼泪特效
+const integer	TearIndex	眼泪指数
+float	Rotation	旋转程度
+float	HomingFriction	追踪阻力
+const float	BaseScale	基础尺寸
+integer	WaitFrames	等待框架
+Vector	ContinueVelocity	持续速度
+const float	BaseDamage	基础伤害
+float	KnockbackMultiplier	击退倍数
+boolean	Bounced	弹性	
+Entity	StickTarget	黏着对象
+Vector	StickDiff	黏着物变化
+integer	StickTimer	黏着计时器
+boolean	CanTriggerStreakEnd	能否触发连击	使用例：挑战29俄南连击与道具死亡之眼
+const Vector	PosDisplacement	倾斜位移
+Vector	ParentOffset	起始补偿	用于调整位置 (对比起始补偿用来抵消渲染)
