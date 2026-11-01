@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-10-31 深夜：**m1.9 已部署（9d1a7d8：环爆改硫磺火红圈 + 幻影矢弹幕化），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.10 已部署（1415da1：修小眼无敌报错 + 血红圈 + 弹幕随 boss 色），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.15）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.16）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.9（m1.7 重放 c01691d → 死亡释放/直瞄 d6041d3 → 火红环爆/弹幕化幻影矢 9d1a7d8）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.10（m1.9 实测判据全绿后：修小眼无敌报错 + 血红圈 + 弹幕随 boss 色，1415da1）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.9 已部署**（配平 243/243、双闸门过、md5 `2a8081c6`）；**待实测**；回退链 m1.8=`882afe0e` / m1.7=`3dadcd34` / m1.6=`c62f3e17` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.10 已部署**（配平 253/253、双闸门过、md5 `7a8fcce5`）；**待实测**；m1.9 实测判据全绿（§10.15），回退链 m1.9=`2a8081c6` / m1.8=`882afe0e` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,14 +32,12 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.9**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血（`blocked aim-laser damage`）、
-   骚扰眼无敌且存活吐弹（census 存活 450 帧 + `blocked harass-eye dmg to boss`）、三攻击轮换、
-   **窗口内杀死 boss → 尸体正常播 Death 动画**（`window released ... why=boss dead`）、
-   **环爆圈观感**：68.1.0 = 硫磺火**红圈**、68.1.1 = 绿圈（引擎染的，保留）、
-   **幻影矢**：三轮 0/+18/-18 交错扇形（每轮 4 发大号红火弹，`volley fired ... bolts=4` ×3、
-   `volley start ... lead=0`）、直瞄下保持移动可躲。
-3. **幻影矢继续调**（m1.9 已按"威胁度不够+观感不好"做成弹幕化；仍不满意再动）：
-   密度（每轮 4→6 发/夹角）、弹速（11→13）、轮数（3→4）；迟滞追踪弹需 POST_UPDATE 轮询转向
+2. **实测 m1.10**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血、骚扰眼**无敌且存活吐弹**
+   （`harass eye spawn ... invuln=yes`；若出现 `invuln=FAIL` 或 `EntityFlag.* = ...` 诊断行请把整行发来）、
+   环爆圈 **血红**（68.1.0）/ 绿圈（68.1.1）、弹幕**跟随 boss 颜色**（`volley start ... tinted=true/false`，
+   68.1.1 出绿弹）、窗口内杀死 boss → 尸体正常播 Death、零 `unsuppressed laser`。
+3. **幻影矢继续调**（m1.9 弹幕化已实测"确实密了"；仍不满意再动）：密度（每轮 4→6 发/夹角）、
+   弹速（11→13）、轮数（3→4）；迟滞追踪弹需 POST_UPDATE 轮询转向
    （本构建 POST_PROJECTILE_UPDATE 不触发），要上再说。
 4. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
@@ -51,13 +49,13 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 243/243 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 253/253 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 9d1a7d8 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 1415da1 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `2a8081c6`（1,423 行 LF）应与仓库一致。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m19.*`；不是 exe）。
+部署核对：游戏目录 apo main.lua md5 = `7a8fcce5`（1,461 行 LF）应与仓库一致。语法闸门：python 包
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m110.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1090,7 +1088,34 @@ Death 动画每帧被覆盖；且状态机没有死亡出口，`sweepState` 永�
 零 `unsuppressed laser`（若有原版弹泄漏此行会响）。其余照 §0.3 第 2 条。
 **部署**：md5 `2a8081c6`（1,423 行 LF）src==dst；git 9d1a7d8。**Lua 需重启游戏生效。**
 
-（2026-10-31，与 mod 代码无关但会影响下一轮排障）
+### 10.16 m1.10：m1.9 日志分析 + 修小眼无敌报错 + 血红圈 + 弹幕随 boss 色（2026-11-01，待实测）
+
+**日志快照**：`artifacts/logs/log_20261101-085436.txt`（310 行 bloat sidecar）。
+**m1.9 判据全绿**：volley 2 窗口 × 3 轮 × bolts=4（spread +0/+18/-18）、环爆 damage on（age=11）、
+`window released f=2397 why=boss dead state=fire`（死亡释放生效）。
+**两个问题**：
+
+1. **3 条 `main.lua:705 bad argument #1 to 'AddEntityFlags' (number expected, got nil)`**：
+   本构建 **EntityFlag.FLAG_INVULNERABLE 缺失**（又一个缺失枚举坑，同 LaserSubType.RING 先例）。
+   连锁后果比报错本身重——报错抛在 `ed.apoHarassBorn` **之前** → 小眼没标记：不回收（孤儿眼永存）、
+   不跟踪（无 alive 日志）、弹幕不受 TAKE_DMG ② 阵营隔离；且报错中断 spawn 循环，
+   **每波只出 1 只**（census 全程最多 1 只、无 "harass eye spawn" 行，均与此吻合）。
+   **修法**：官方文档值 `1<<34`（17179869184）兜底 + pcall 护栏 + **标记/HP/日志前置** +
+   spawn 行回读 `invuln=yes/FAIL...` + 加载时 dump EntityFlag 里含 INVUL 的键（下轮日志核实）。
+2. **1 条 `WARN: unsuppressed laser ... parent=60.0.0`**：骚扰眼（60.0.0）自己的激光在窗口内开火，
+   属友军火力，是"漏压制"诊断的误报 → 诊断加 `laserOwnedByHarass()` 豁免（Parent/Spawner=骚扰眼类型）。
+   ① 压制本体不受影响（bossInWindow 只认 boss 家族归属，骚扰眼激光本来就不会被杀）。
+
+**外观两处（用户指定）**：①环爆圈 `burstRingTint` 火红→**血红**（红光叠加 0.45→0.25、乘色 (1,0.20,0.20)
+→(1,0.10,0.10)）；②弹幕**跟随 boss 颜色**——新增 `bossEngineTinted()`（champion/boss color/非 0 SubType，
+与 startCharge 内联判定同语义；startCharge 不动因其 champIdx/bossIdx 进日志），fireVolley 据此选
+`volleyBoltColor`（普通=硫磺火红）/`volleyBoltColorTinted`（绿变体=绿硫磺火弹），`volley start` 行加 `tinted=`。
+
+**判据**：`harass eye spawn ... invuln=yes` ×2/波、census 可见 2 只、小眼 450 帧回收、
+零 AddEntityFlags 报错、零 unsuppressed；其余照 §0.3 第 2 条。
+**部署**：md5 `7a8fcce5`（1,461 行 LF）src==dst；git 1415da1。**Lua 需重启游戏生效。**
+
+（2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
 - **⚠ 回滚锚点已失效**：m1.1 的 main.lua（`0155687561b7db7d9c18fe334527c952`，43,900B）在游戏目录被 m1.2 覆盖，
   而 `mods/bloat_apocalypse/` **至今 untracked** → 仓库里没有它。**现在唯一的 m1.2 存世副本 = 工作树那份**，
