@@ -153,7 +153,7 @@ local CFG = {
     jumpLandFrame        = 28,     -- JumpDown 动画落地帧（0-based；anm2 第 29 帧 = 触地压扁关键帧，
                                    -- 之后还有 ~38 帧摇晃 AI 才退 state 7 —— 按状态退出判定会偏晚）
     crossEnabled         = true,   -- 轮换加入旋转十字
-    crossChargeFrames    = 30,     -- 张嘴预警（30帧=1秒，复用蓄力脉冲观感）
+    crossChargeFrames    = 24,     -- 张嘴+预警线（24帧=0.8秒，用户指定预警时长）
     crossWindowFrames    = 150,    -- 十字旋转窗口（150帧=5秒，束寿命=Timeout）
     crossBeamCount       = 4,      -- 束数（4=十字，等距 90°）
     crossRotSpeed        = 0.8,    -- 角速度（°/帧；240px 处切向≈3.3px/帧 < 玩家 6px/帧）
@@ -198,6 +198,7 @@ local CFG = {
     volleySpreadDeg      = 18,     -- 扇形半张角（4 弹分布在 ±27° 内）
     volleySpeed          = 11,     -- 弹速（px/帧；玩家 ≈6，直瞄下靠走位躲）
     volleyRingCount      = 18,     -- m1.17：收尾全向环弹数（>0 启用；均分 360°+随机相位）
+    volleyRingSpeed      = 5.5,    -- m1.18：环弹速度（fan 弹的一半；5.5 < 玩家 6px/帧，径向可跑赢）
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
@@ -747,13 +748,57 @@ local function startCross(boss)
     end
     log("cross start f=%d beams=%d charge=%d window=%d clearedLasers=%d",
         frame(), CFG.crossBeamCount, CFG.crossChargeFrames, CFG.crossWindowFrames, cleared)
+    -- m1.18：4 条预警线（THIN_RED，角度 = 未来束的起始角），0.8 秒后开喷。
+    -- 镜像扫掠预警线写法：无条件脱钩（伤害归属到激光本体，TAKE_DMG 才拦得住）+
+    -- 逐帧 holdAimLaser 钉伤害/限长/角度（POST_LASER_UPDATE ③ 分支也按 isAim 兜底）。
+    d.crossBase = math.random(0, 89)
+    d.crossAimLasers = {}
+    if CFG.aimLineStyle ~= "off" then
+        local source = nil
+        local timeout = CFG.crossChargeFrames + 10
+        for k = 1, CFG.crossBeamCount do
+            local angle = clampAngle(d.crossBase + (k - 1) * (360 / CFG.crossBeamCount))
+            local okSpawn, aim = pcall(EntityLaser.ShootAngle,
+                LaserVariant.THIN_RED, boss.Position, angle, timeout, HEAD_OFFSET, source)
+            if not okSpawn then
+                -- 兜底：某些构建不接受 nil Source —— 退回挂在 boss 名下（线不能丢）
+                log("WARN: ShootAngle(cross aim) #%d failed (%s) -> fallback to boss source",
+                    k, tostring(aim))
+                source = boss
+                aim = EntityLaser.ShootAngle(
+                    LaserVariant.THIN_RED, boss.Position, angle, timeout, HEAD_OFFSET, source)
+            end
+            if aim then
+                if source then aim.Parent = boss end
+                aim.CollisionDamage = 0
+                aim.Timeout = timeout
+                local ad = aim:GetData()
+                ad.isAim = true
+                ad.aimAngleDeg = angle
+                ad.aimIdx = k
+                aim:SetColor(Color(1, 1, 1, 1, 0, 0, 0), -1, 3, false, false)
+                holdAimLaser(aim, angle)
+                d.crossAimLasers[#d.crossAimLasers + 1] = aim
+            else
+                log("ERROR: cross aim laser #%d spawn failed f=%d", k, frame())
+            end
+        end
+    end
 end
 
 local function fireCross(boss)
     local d = boss:GetData()
     local md = (CFG.sweepBeamMaxDistance and CFG.sweepBeamMaxDistance > 0) and CFG.sweepBeamMaxDistance or 0
     local dir = (math.random(2) == 1) and 1 or -1
-    local base = math.random(0, 89)
+    local base = d.crossBase or math.random(0, 89)
+    d.crossBase = nil
+    -- 预警线退役（m1.18：crossCharge 期间展示的 4 条 THIN_RED，开喷即拆）
+    if d.crossAimLasers then
+        for _, aim in ipairs(d.crossAimLasers) do
+            if aim and aim:Exists() then aim:Remove() end
+        end
+    end
+    d.crossAimLasers = nil
     local spawned = 0
     for k = 1, CFG.crossBeamCount do
         local a = clampAngle(base + (k - 1) * (360 / CFG.crossBeamCount))
@@ -872,6 +917,7 @@ local function fireVolley(boss, spreadDeg, ringCount)
     params.Variant = CFG.volleyBoltVariant
     local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
     local n = ringCount or CFG.volleyBoltsPerVolley
+    local speed = ringCount and CFG.volleyRingSpeed or CFG.volleySpeed
     -- m1.17：ringCount 时为全向环形弹——绝对角度均分 360°（不随弹道轴旋转），随机相位防背板
     local ringPhase = math.random(0, 359)
     for k = 1, n do
@@ -886,7 +932,7 @@ local function fireVolley(boss, spreadDeg, ringCount)
             vx = dir.X * math.cos(a) - dir.Y * math.sin(a)
             vy = dir.X * math.sin(a) + dir.Y * math.cos(a)
         end
-        boss:FireProjectiles(origin, Vector(vx, vy) * CFG.volleySpeed, mode, params)
+        boss:FireProjectiles(origin, Vector(vx, vy) * speed, mode, params)
     end
     -- 生成后立刻补伤害/标记（ProjectileParams 无 Damage 字段）
     for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
@@ -929,6 +975,8 @@ local function clearWindowState(npc, why)
     d.aimAxis = nil
     d.aimSpecs = nil
     d.aimLasers = nil
+    d.crossBase = nil
+    d.crossAimLasers = nil
     d.frozenPos = nil
     resetBossColor(npc)
 end
@@ -1282,6 +1330,14 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 resetBossColor(npc)
             end
         elseif d.sweepState == "crossCharge" then
+            -- 预警线逐帧钉住（m1.18，同 charge 分支的 aim 保持逻辑）
+            if d.crossAimLasers then
+                for _, aim in ipairs(d.crossAimLasers) do
+                    if aim and aim:Exists() then
+                        holdAimLaser(aim, aim:GetData().aimAngleDeg)
+                    end
+                end
+            end
             if d.sweepT <= 0 then
                 d.sweepState = "cross"
                 d.sweepT = CFG.crossWindowFrames
@@ -1704,7 +1760,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.17: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.18: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
