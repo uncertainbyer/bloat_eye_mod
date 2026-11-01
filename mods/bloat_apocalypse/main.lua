@@ -927,9 +927,10 @@ local function fireVolley(boss, spreadDeg, ringCount)
     local n = ringCount or CFG.volleyBoltsPerVolley
     local speed = ringCount and CFG.volleyRingSpeed or CFG.volleySpeed
     if ringCount then
-        -- m1.20：环弹=吐根酊式爆炸泪弹（TEAR_EXPLOSIVE，引擎自带落地引爆）——
+        -- m1.21：环弹=吐根酊式爆炸泪弹（TEAR_EXPLOSIVE，引擎自带落地引爆）——
         -- 绿 boss 原版同款攻击形态；抛物线射程由 LobUp/LobAccel 决定，颜色用指定的吐根酊绿
-        params.TearFlags = TEARFLAG_EXPLOSIVE
+        -- ⚠ 本构建 ProjectileParams 无 TearFlags 成员（m1.20 实测 main.lua:932
+        --   "no member named 'TearFlags'"）→ 不能在 params 上设，改到生成后逐弹打（见下方标记段）
         params.Color = Color(CFG.volleyRingColor[1], CFG.volleyRingColor[2], CFG.volleyRingColor[3],
                              CFG.volleyRingColor[4], CFG.volleyRingColor[5], CFG.volleyRingColor[6],
                              CFG.volleyRingColor[7])
@@ -953,11 +954,21 @@ local function fireVolley(boss, spreadDeg, ringCount)
         boss:FireProjectiles(origin, Vector(vx, vy) * speed, mode, params)
     end
     -- 生成后立刻补伤害/标记（ProjectileParams 无 Damage 字段）
+    -- m1.21：环模式在此处给弹体打 TEAR_EXPLOSIVE（ProjectileParams 无该成员，EntityTear 有）
     for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
         local pr = ent:ToProjectile()
         if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isVolley then
             pr.CollisionDamage = CFG.volleyDamage
             pr:GetData().isVolley = true
+            if ringCount then
+                local okFlag = pcall(function()
+                    pr.TearFlags = (pr.TearFlags or 0) | TEARFLAG_EXPLOSIVE
+                end)
+                if not okFlag then
+                    log("WARN: ring tear TearFlags set failed f=%d (EntityTear.TearFlags missing?)",
+                        frame())
+                end
+            end
         end
     end
     if ringCount then
