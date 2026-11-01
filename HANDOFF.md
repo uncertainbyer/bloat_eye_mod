@@ -1,13 +1,13 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.12 已部署（bec5b46：圈色定稿硫磺火红），待用户实测**；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-01：**m1.13 已部署（e6a4b58：新攻击落地震波 + 旋转十字），待用户实测**；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.18）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.19）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-10-31 深夜重写，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.12（圈色定稿：普通=硫磺火红、绿变体=引擎绿圈，bec5b46）**；
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.13（四攻击轮换 sweep→burst→volley→cross + 落地震波，e6a4b58）**；
 **待用户实测**（68.1 / 68.1.1 各一轮，判据见 §0.3 第 2 条）。多写入者事故留档见 §10.13；
 **bloat_apocalypse/main.lua 归本对话独家负责**。
 
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.12 已部署**（配平 254/254、双闸门过、md5 `d6597d88`）；**待实测**；回退链 m1.11=`c2db75a3` / m1.10=`7a8fcce5` / m1.9=`2a8081c6` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.13 已部署**（配平 274/274、双闸门过、md5 `4d1db4d1`）；**待实测**；回退链 m1.12=`d6597d88` / m1.11=`c2db75a3` / m1.10=`7a8fcce5` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -32,13 +32,15 @@
    `return nil` 后残留旧体 `return false` 1 行已删；"残留 7 行"是事故当时口径，重放版补丁的替换区间
    已吸收其中 6 行）→ CHECK-LUA=OK（apo 235/235）+ luaparser SYNTAX OK → 部署（md5 `3dadcd34`
    src==dst）→ 提交推送。
-2. **实测 m1.12**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血、骚扰眼**无敌且存活吐弹**
-   （`harass eye spawn ... invuln=yes`；若出现 `invuln=FAIL` 或 `EntityFlag.* = ...` 诊断行请把整行发来）、
-   环爆圈 **68.1.0 = 硫磺火红 / 68.1.1 = 绿圈**、弹幕**跟随 boss 颜色**（`volley start ... tinted=`，
-   68.1.1 出绿弹）、窗口内杀死 boss → 尸体正常播 Death、零 `unsuppressed laser`。
-3. **幻影矢继续调**（m1.9 弹幕化已实测"确实密了"；仍不满意再动）：密度（每轮 4→6 发/夹角）、
-   弹速（11→13）、轮数（3→4）；迟滞追踪弹需 POST_UPDATE 轮询转向
-   （本构建 POST_PROJECTILE_UPDATE 不触发），要上再说。
+2. **实测 m1.13**（待用户开游戏）：68.1/68.1.1 各一轮——预警线贴线不掉血、骚扰眼无敌存活吐弹
+   （`invuln=yes`）、圈色（硫磺火红/绿）、弹幕随 boss 色、尸体正常播 Death，
+   **新攻击两条**：①boss 跳跃落地瞬间放冲击环（`jump shock trigger f=.. state=7->X` +
+   `burst ring spawn`，离得近要躲、外扩可跑赢）；②轮换出现旋转十字（`cross start` → `cross fired
+   ... dir=±1 n=4/4` → 张嘴 1 秒 → 4 束恒速旋转 5 秒 → `cross damage on` → 窗口结束；
+   90° 豁口跟着转，顺豁口走位可躲）；四攻击轮换 gate pass 行 attack 字段轮到 cross。
+3. **幻影矢已知怪癖**：volley 分支在共享 sweepT 递减外**又递减一次**（1020 行 + 分支内各一次）
+   → 实际节奏比 CFG 快一倍（m1.9 日志实锤：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感
+   （"确实密了"），**暂不修**；要改就删分支内那行递减并把 CFG 调回真实节奏。
 4. **数值加压**（可选）：见 §0.3 旧文与 §10.7。
 
 ### 0.4 等用户拍板（两条）
@@ -49,13 +51,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 254/254 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 274/274 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 bec5b46 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 e6a4b58 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `d6597d88`（1,464 行 LF）应与仓库一致。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m112.*`；不是 exe）。
+部署核对：游戏目录 apo main.lua md5 = `4d1db4d1`（1,604 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m113.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1133,6 +1136,33 @@ m1.9/m1.10 的无条件直写把绿圈也写红了。附带推论：§10.9 当�
 **改动**：纯 CFG——`burstRingTint` `{1,0.10,0.10,1,0.25,0,0}` → `{1,0.20,0.20,1,0.45,0.05,0.05}`
 （= m1.9 观感；分叉逻辑不动：只写普通变体，绿变体仍走引擎绿圈，见 §10.17）。
 **部署**：md5 `d6597d88`（1,464 行 LF）src==dst；git bec5b46。**Lua 需重启游戏生效。**
+
+### 10.19 m1.13：新攻击——落地震波 + 旋转十字激光（2026-11-01，待实测）
+
+用户从 §10.15 的攻击菜单里点了 A-2（落地震波）与 B-5（旋转十字）两项开工。
+
+**① 落地震波**：JumpDown（state 7，§一·补一 枚举）结束 = 落地 → 复用环爆驱动（`spawnBurstRing`）
+放冲击环。触发在 MC_NPC_UPDATE boss 分支（死亡检查之后——尸体不触发）：`d.apoPrevState` 逐帧
+跟踪，`prev==7 且 cur∉{7,6}` 即落地；窗口内不触发（`d.sweepState == nil` 才判——窗口期 boss
+被钉死不会真跳）。`jumpShockRings > 1` 时按 `burstRingSpacing` 错开（内联错开时间线）。
+圈几何/伤害/宽限/配色完全复用环爆 CFG（= 跳跃自带的突进 telegraph + 白嫖原版 AI）。
+
+**② 旋转十字**：新窗口类型——`crossCharge`（张嘴 30 帧预警，sweepEnforce 蓄力脉冲分支已并入）
+→ `cross`（`fireCross`：`crossBeamCount` 束 THICK_RED 经 `ShootAngle` 等距 90° 发出，
+随机起始角 base∈[0,89] + 随机转向 dir=±1；②″ 驱动器恒角速 `crossRotSpeed=0.8°/帧` 旋转，
+`clampAngle` 归一；束寿命 = `Timeout=crossWindowFrames` 自然消失）。伤害/宽限/束长复用
+sweep 系 CFG（`sweepDamage`/`sweepGraceFrames`/`sweepBeamMaxDistance`）。绿 boss 的束被引擎
+染绿 = 绿 boss 绿十字，不干预（同扫掠束政策）。
+
+**轮换分发**扩成 sweep→burst→volley→cross 循环（各 CFG 开关 false 可跳过；
+tier-up 强制下一发 burst 的逻辑不变）。`isCross` 已接入全部豁免点：
+purgeBossLasers / ⓪ foreignLog / ① 压制 / startCharge 与 startBurst 的清理块。
+
+**顺手发现（留档不修）**：volley 分支在共享 sweepT 递减（L1020）之外**又递减一次**（分支内），
+弹幕实际节奏比 CFG 快一倍（m1.9 日志：fires 间隔 6 真实帧 vs spacing=12）。用户已认可观感，暂不修。
+另：工作树 main.lua 现为 CRLF/混合行尾（autocrlf 所致，与旧"LF"注不符），运行无碍、md5 一致即正确。
+
+**判据**：见 §0.3 第 2 条。**部署**：md5 `4d1db4d1`（1,604 行）src==dst；git e6a4b58。**Lua 需重启游戏生效。**
 
 （2026-11-01，与 mod 代码无关但会影响下一轮排障）
 
