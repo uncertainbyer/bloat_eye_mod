@@ -191,12 +191,13 @@ local CFG = {
     gateBlockAnims        = { "jump" },          -- 小写子串匹配（Bloat 是 JumpUp / JumpDown）
     -- ---- 幻影矢轮射（v0.1.0-m1.5 第三攻击：穿墙弹幕 + 0.33 秒预判）----
     volleyEnabled        = true,   -- false = 轮换里跳过
-    volleyWindowFrames   = 46,     -- 站桩窗口（46帧≈1.5秒：容纳三轮弹幕）
-    volleyFireAt         = 10,     -- 窗口第几帧放第一轮（第二/三轮各 +volleySpacingFrames）
+    volleyWindowFrames   = 60,     -- 站桩窗口（60帧=2秒，容纳三轮扇面+收尾全向环）
+    volleyFireAt         = 10,     -- 窗口第几帧放第一轮（后续各 +volleySpacingFrames）
     volleySpacingFrames  = 12,     -- 两轮间隔（帧）
     volleyBoltsPerVolley = 4,      -- 每轮弹数（m1.9：2→4 扇形，威胁度+观感）
     volleySpreadDeg      = 18,     -- 扇形半张角（4 弹分布在 ±27° 内）
     volleySpeed          = 11,     -- 弹速（px/帧；玩家 ≈6，直瞄下靠走位躲）
+    volleyRingCount      = 18,     -- m1.17：收尾全向环弹数（>0 启用；均分 360°+随机相位）
     volleyLeadFrames     = 0,      -- m1.8：预判关闭，直瞄当前位置（保持移动即可躲；要预判改回 10）
     volleyDamage         = 2,      -- 碰撞伤害（2 = 一整颗红心）
     volleyBoltVariant    = 0,      -- m1.7：2 疑有内建行为致秒死，回 0 标准
@@ -851,7 +852,7 @@ local function bossEngineTinted(boss)
     return isChamp or ((okIdx and bIdx) or -1) >= 0 or ((boss.SubType or 0) ~= 0)
 end
 
-local function fireVolley(boss, spreadDeg)
+local function fireVolley(boss, spreadDeg, ringCount)
     local p = nearestPlayer(boss)
     if not p then return end
     local predicted = p.Position + p.Velocity * CFG.volleyLeadFrames
@@ -870,14 +871,22 @@ local function fireVolley(boss, spreadDeg)
     params.Color = Color(vc[1], vc[2], vc[3], vc[4], vc[5], vc[6], vc[7])
     params.Variant = CFG.volleyBoltVariant
     local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
-    local n = CFG.volleyBoltsPerVolley
+    local n = ringCount or CFG.volleyBoltsPerVolley
+    -- m1.17：ringCount 时为全向环形弹——绝对角度均分 360°（不随弹道轴旋转），随机相位防背板
+    local ringPhase = math.random(0, 359)
     for k = 1, n do
-        local off = 0
-        if n > 1 then off = ((k - 1) / (n - 1) - 0.5) * 2 * CFG.volleySpreadDeg end
-        local a = math.rad((spreadDeg or 0) + off)
-        local d = Vector(dir.X * math.cos(a) - dir.Y * math.sin(a),
-                         dir.X * math.sin(a) + dir.Y * math.cos(a))
-        boss:FireProjectiles(origin, d * CFG.volleySpeed, mode, params)
+        local vx, vy
+        if ringCount then
+            local av = math.rad(ringPhase + (k - 1) * (360 / n))
+            vx, vy = math.cos(av), math.sin(av)
+        else
+            local off = 0
+            if n > 1 then off = ((k - 1) / (n - 1) - 0.5) * 2 * CFG.volleySpreadDeg end
+            local a = math.rad((spreadDeg or 0) + off)
+            vx = dir.X * math.cos(a) - dir.Y * math.sin(a)
+            vy = dir.X * math.sin(a) + dir.Y * math.cos(a)
+        end
+        boss:FireProjectiles(origin, Vector(vx, vy) * CFG.volleySpeed, mode, params)
     end
     -- 生成后立刻补伤害/标记（ProjectileParams 无 Damage 字段）
     for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
@@ -887,7 +896,11 @@ local function fireVolley(boss, spreadDeg)
             pr:GetData().isVolley = true
         end
     end
-    log("volley fired f=%d bolts=%d spread=%+.1f", frame(), n, spreadDeg or 0)
+    if ringCount then
+        log("volley ring fired f=%d bolts=%d phase=%d", frame(), n, ringPhase)
+    else
+        log("volley fired f=%d bolts=%d spread=%+.1f", frame(), n, spreadDeg or 0)
+    end
 end
 
 local function startVolley(boss)
@@ -1257,6 +1270,10 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
             elseif d.volleyFires < 3 and elapsed >= CFG.volleyFireAt + CFG.volleySpacingFrames * 2 then
                 d.volleyFires = 3
                 fireVolley(npc, -CFG.volleySpreadDeg)  -- 三轮扇面 0/+18/-18 交错成弹幕带
+            elseif d.volleyFires < 4 and CFG.volleyRingCount > 0
+                   and elapsed >= CFG.volleyFireAt + CFG.volleySpacingFrames * 3 then
+                d.volleyFires = 4
+                fireVolley(npc, 0, CFG.volleyRingCount)  -- m1.17：收尾全向环形弹（Hush 圆阵）
             end
             if d.sweepT <= 0 then
                 log("window end f=%d anim=%s state=%s", frame(),
@@ -1687,7 +1704,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.16: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.17: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
