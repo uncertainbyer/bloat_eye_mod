@@ -94,6 +94,15 @@ local CFG = {
     peepFormHp            = 3500,   -- Peep 序章血量（PLAN §四·补 决策 ②：3.5k）
     formEyeFrames         = 45,     -- 换体演出：眼睛弹出后在场的帧数（45帧=1.5秒）
 
+    -- ---- m1.29：Peep 技能——天降血雨（替换定时吐根酊抛射；peepLobEnabled=false 已关，可切回） ----
+    peepRainEnabled       = true,   -- 天降血雨：5 发爆炸泪弹从天而降砸向玩家
+    peepRainDrops         = 5,      -- 每轮滴数
+    peepRainScatter       = 60,     -- 落点散布半径（px，围绕玩家）
+    peepRainHeight        = 260,    -- 首滴高度（px，Z 轴）；相邻滴 +Step → 落地时差约 6 帧
+    peepRainHeightStep    = 90,     -- 相邻滴的高度差
+    peepRainAccel         = 0.4,    -- 下落加速度
+    peepRainDamage        = 2,      -- 爆炸伤害
+
     -- ---- M1.5：Peep 阶段技能（m1.28） ----
     peepShockEnabled      = true,   -- Peep 跳跃落地 → 冲击环（复用环爆驱动）
     peepRingMaxRadius     = 180,    -- Peep 冲击环最大半径（Bloat 260，小一圈）
@@ -765,6 +774,62 @@ local function firePeepLob(peep, p)
     log("peep lob fired f=%d bolts=%d", frame(), CFG.peepLobCount)
 end
 
+-- m1.29：天降血雨——5 发爆炸泪弹从天而降砸向玩家（含随机散布）。
+-- 实现：FireProjectiles 出膛（水平速度 = (落点-出生点)/飞行帧数，先验计算），
+-- 随即抬高 Height/清 FallingSpeed/设 FallingAcceleration → 挂空下落 →
+-- 落地走自管引爆管线（isRingBoom + POST_PROJECTILE_UPDATE 轮询，m1.26 实证 ok=true）
+local function fireBloodRain(peep, p)
+    local origin = peep.Position + HEAD_OFFSET
+    local params = ProjectileParams()
+    params.VelocityMulti = 1
+    params.Scale = 1.5
+    params.GridCollision = false
+    params.Variant = CFG.volleyBoltVariant
+    params.Color = Color(1, 0.2, 0.2, 1, 0.3, 0, 0)  -- 血红
+    local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
+    for k = 1, CFG.peepRainDrops do
+        local ang = math.random(0, 359)
+        local r = math.random(0, CFG.peepRainScatter)
+        local target = p.Position + Vector(math.cos(ang) * r, math.sin(ang) * r)
+        local h = CFG.peepRainHeight + (k - 1) * CFG.peepRainHeightStep
+        local flight = math.sqrt(2 * h / CFG.peepRainAccel)
+        peep:FireProjectiles(origin, (target - origin) / flight, mode, params)
+    end
+    -- 出膛立即抬高挂空 + 标记（markVolleyBolt 的 INIT 打标在本阶段不动作：sweepState=nil）
+    local marked = 0
+    for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
+        local pr = ent:ToProjectile()
+        if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isVolley then
+            local pd = pr:GetData()
+            pd.isVolley = true
+            pd.isRingBoom = true
+            pd.ringOwner = peep
+            pd.ringBoomDmg = CFG.peepRainDamage
+            pr.CollisionDamage = 0   -- 下落段无触碰伤害，伤害走爆炸
+            local ok = pcall(function()
+                pr.Height = CFG.peepRainHeight + marked * CFG.peepRainHeightStep
+                pr.FallingSpeed = 0
+                pr.FallingAcceleration = CFG.peepRainAccel
+            end)
+            if not ok then
+                ok = pcall(function()
+                    pr.Height = CFG.peepRainHeight + marked * CFG.peepRainHeightStep
+                    pr.FallingSpeed = 0
+                    pr.FallingAccel = CFG.peepRainAccel
+                end)
+            end
+            if ok then
+                marked = marked + 1
+            end
+        end
+    end
+    if marked < CFG.peepRainDrops then
+        log("WARN: peep rain height set incomplete f=%d (%d/%d) -> 掉落机制成员缺失，报我",
+            frame(), marked, CFG.peepRainDrops)
+    end
+    log("peep rain fired f=%d drops=%d/%d", frame(), marked, CFG.peepRainDrops)
+end
+
 local function startBurst(boss)
     local d = boss:GetData()
     d.sweepState = "burstCharge"  -- 先张嘴 1 秒预警
@@ -1380,7 +1445,7 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
             spawnBurstRing(npc, 1, CFG.peepRingMaxRadius)
             log("peep shock f=%d frame=%d", frame(), landFrame)
         end
-        -- ② 定时吐根酊抛射
+        -- ② 定时远程技能：天降血雨（m1.29；旧吐根酊抛射 peepLobEnabled=false 可切回）
         if CFG.peepLobEnabled then
             ppd.peepLobT = (ppd.peepLobT or CFG.peepLobInterval) - 1
             if ppd.peepLobT <= 0 then
@@ -1388,6 +1453,15 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 local p = nearestPlayer(npc)
                 if p then
                     firePeepLob(npc, p)
+                end
+            end
+        elseif CFG.peepRainEnabled then
+            ppd.peepRainT = (ppd.peepRainT or CFG.peepLobInterval) - 1
+            if ppd.peepRainT <= 0 then
+                ppd.peepRainT = CFG.peepLobInterval
+                local p = nearestPlayer(npc)
+                if p then
+                    fireBloodRain(npc, p)
                 end
             end
         end
@@ -2032,7 +2106,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.28: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.29: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
