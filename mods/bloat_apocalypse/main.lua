@@ -93,6 +93,18 @@ local CFG = {
     dualFormEnabled       = true,   -- Peep(68.0) 序章 → 换体 Bloat(68.1)；false = 只出 Bloat（现状）
     peepFormHp            = 3500,   -- Peep 序章血量（PLAN §四·补 决策 ②：3.5k）
     formEyeFrames         = 45,     -- 换体演出：眼睛弹出后在场的帧数（45帧=1.5秒）
+
+    -- ---- M1.5：Peep 阶段技能（m1.28） ----
+    peepShockEnabled      = true,   -- Peep 跳跃落地 → 冲击环（复用环爆驱动）
+    peepRingMaxRadius     = 180,    -- Peep 冲击环最大半径（Bloat 260，小一圈）
+    peepLobEnabled        = true,   -- Peep 定时吐根酊抛射
+    peepLobInterval       = 150,    -- 抛射间隔（150帧=5秒）
+    peepLobCount          = 3,      -- 每轮弹数（±10° 小扇形）
+    peepLobSpreadDeg      = 10,     -- 扇形半张角
+    peepLobSpeed          = 6,      -- 水平速度（px/帧）
+    peepLobUp             = -8,     -- 上抛初速（配 Accel：飞行 ≈53 帧 ≈320px）
+    peepLobAccel          = 0.3,    -- 下落加速度
+    peepLobDamage         = 2,      -- 触碰/爆炸伤害
     eyeShooterEnabled     = true,   -- m1.26：Peep 召唤眼（68.10.x）会朝玩家吐泪弹
     eyeShooterInterval    = 90,     -- m1.26：每只眼的射击间隔（90帧=3秒）
     eyeShooterSpeed       = 7,      -- m1.26：泪弹速度（px/帧）
@@ -694,7 +706,7 @@ end
 -- 裸用枚举会让 spawnBurstRing 第一帧就抛错 → while 循环每帧中断 → 一圈都出不来。
 -- 眼睛 mod 的防呆写法：枚举存在用枚举，否则回退数值 3。
 local RING_SUBTYPE = (LaserSubType and LaserSubType.LASER_SUBTYPE_RING) or 3
-local function spawnBurstRing(boss, idx)
+local function spawnBurstRing(boss, idx, maxRadius)
     local ring = Isaac.Spawn(
         EntityType.ENTITY_LASER, LaserVariant.THICK_RED,
         RING_SUBTYPE, boss.Position, Vector.Zero, boss):ToLaser()
@@ -710,8 +722,47 @@ local function spawnBurstRing(boss, idx)
     ld.owner = boss
     ld.burstIdx = idx
     ld.age = 0
+    ld.ringMaxRadius = maxRadius   -- m1.28：可选覆盖（Peep 冲击环小一圈）；nil = 用 CFG
     log("burst ring spawn f=%d idx=%d radius=%d timeout=%d",
         frame(), idx, CFG.burstRingMinRadius, ring.Timeout)
+end
+
+-- m1.28：Peep 定时吐根酊抛射——小扇形 3 发，抛物线落地自爆（复用环弹自管引爆管线）
+-- ⚠ 定义必须在 NPC_UPDATE 的调用点之前（§10.4 local function 顺序坑，m1.28 初版踩过）
+local function firePeepLob(peep, p)
+    local origin = peep.Position + HEAD_OFFSET
+    local dir = p.Position - origin
+    if dir:Length() < 1 then dir = Vector(1, 0) end
+    dir = dir:Normalized()
+    local params = ProjectileParams()
+    params.VelocityMulti = 1
+    params.Scale = 1.5
+    params.GridCollision = false
+    params.Variant = CFG.volleyBoltVariant
+    params.Color = Color(0.5, 0.9, 0.4, 1, 0, 0, 0)  -- 吐根酊绿
+    params.FallingSpeedModifier = CFG.peepLobUp
+    params.FallingAccelModifier = CFG.peepLobAccel
+    local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
+    for k = 1, CFG.peepLobCount do
+        local off = ((k - 1) / (CFG.peepLobCount - 1) - 0.5) * 2 * CFG.peepLobSpreadDeg
+        local a = math.rad(off)
+        local vx = dir.X * math.cos(a) - dir.Y * math.sin(a)
+        local vy = dir.X * math.sin(a) + dir.Y * math.cos(a)
+        peep:FireProjectiles(origin, Vector(vx, vy) * CFG.peepLobSpeed, mode, params)
+    end
+    -- 标记 + 自管落地引爆（POST_PROJECTILE_UPDATE 轮询，与收尾环同源管线）
+    for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
+        local pr = ent:ToProjectile()
+        if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isVolley then
+            local pd = pr:GetData()
+            pd.isVolley = true
+            pd.isRingBoom = true
+            pd.ringOwner = peep
+            pd.ringBoomDmg = CFG.peepLobDamage
+            pr.CollisionDamage = CFG.peepLobDamage
+        end
+    end
+    log("peep lob fired f=%d bolts=%d", frame(), CFG.peepLobCount)
 end
 
 local function startBurst(boss)
@@ -1303,6 +1354,44 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
             end
         end
     end
+    -- m1.28：Peep 阶段技能——①跳跃落地冲击环 ②定时吐根酊抛射（AI 仍完全原版=机动）
+    if npc.Type == BOSS_TYPE and npc.Variant == PEEP_VARIANT
+       and npc:GetData().apoPeepForm then
+        local ppd = npc:GetData()
+        -- ① 落地冲击环：JumpDown 帧跨过落地帧（边沿判定，同 Bloat 跳跃震波；Peep anm2 与 Bloat 同构）
+        local okAnim, animName = pcall(function() return npc:GetSprite():GetAnimation() end)
+        local landedNow = false
+        local landFrame = -1
+        if okAnim and animName == "JumpDown" then
+            local okF, fr = pcall(function() return npc:GetSprite():GetFrame() end)
+            if okF then
+                landFrame = fr
+                if not ppd.peepJumpTrack then
+                    ppd.peepJumpTrack = true
+                elseif (ppd.peepJumpPrevFrame or 0) < CFG.jumpLandFrame and fr >= CFG.jumpLandFrame then
+                    landedNow = true
+                end
+                ppd.peepJumpPrevFrame = fr
+            end
+        else
+            ppd.peepJumpTrack = nil
+        end
+        if CFG.peepShockEnabled and landedNow and nearestPlayer(npc) then
+            spawnBurstRing(npc, 1, CFG.peepRingMaxRadius)
+            log("peep shock f=%d frame=%d", frame(), landFrame)
+        end
+        -- ② 定时吐根酊抛射
+        if CFG.peepLobEnabled then
+            ppd.peepLobT = (ppd.peepLobT or CFG.peepLobInterval) - 1
+            if ppd.peepLobT <= 0 then
+                ppd.peepLobT = CFG.peepLobInterval
+                local p = nearestPlayer(npc)
+                if p then
+                    firePeepLob(npc, p)
+                end
+            end
+        end
+    end
     if npc.Type ~= BOSS_TYPE or npc.Variant ~= BODY_VARIANT then return end
     local d = npc:GetData()
 
@@ -1695,7 +1784,8 @@ mod:AddCallback(ModCallbacks.MC_POST_LASER_UPDATE, function(_, laser)
         end
         d.age = (d.age or 0) + 1
         local t = math.min(d.age / CFG.burstRingLifeFrames, 1)
-        laser.Radius = CFG.burstRingMinRadius + (CFG.burstRingMaxRadius - CFG.burstRingMinRadius) * t
+        local maxR = d.ringMaxRadius or CFG.burstRingMaxRadius
+        laser.Radius = CFG.burstRingMinRadius + (maxR - CFG.burstRingMinRadius) * t
         laser.CollisionDamage = (d.age > CFG.burstRingGraceFrames) and CFG.burstRingDamage or 0
         -- m1.11：圈色只写给普通变体（血红）。⚠ m1.9 起无条件逐帧直写，实测**会**覆盖引擎的
         -- boss 色传播（绿圈变红）——对激光的染色传播是逐帧的，本回调写入在它之后所以能赢。
@@ -1942,7 +2032,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.27: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.28: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
