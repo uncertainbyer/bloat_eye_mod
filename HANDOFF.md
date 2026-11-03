@@ -1,4 +1,4 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-03：**m1.30 已部署（208c428：A 科技眼激光 + B 血量过半三段连招）——重启一次同时生效 m1.29 血雨 + m1.30**；新对话从 §〇 接手；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-03 深夜收尾：**m1.30 已部署，明天（11-04）实测——血雨 / 科技眼激光 / 三段连招 / 收尾环 18/18，判据 §0.3**；新对话从 §〇 接手；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
@@ -47,7 +47,7 @@
 ```powershell
 python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 359/359 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 208c428 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 c4f31ae 或更新（HANDOFF 提交后顺延）
 ```
 
 部署核对：游戏目录 apo main.lua md5 = `1e60ee5b`（2,117 行；⚠ 工作树文件实际为 CRLF/混合行尾，
