@@ -118,6 +118,13 @@ local CFG = {
     eyeShooterInterval    = 90,     -- m1.26：每只眼的射击间隔（90帧=3秒）
     eyeShooterSpeed       = 7,      -- m1.26：泪弹速度（px/帧）
     eyeShooterDamage      = 2,      -- m1.26：泪弹伤害
+    eyeShooterLaser       = true,   -- m1.30（A 科技眼激光）：射击=THIN_RED 激光；false = 旧泪弹
+    eyeShooterLaserFrames = 10,     -- m1.30：激光持续帧数（10帧≈0.33秒闪光，静态可横向躲）
+
+    peepComboEnabled      = true,   -- m1.30（B 三段连招）：血量≤线后跳跃=跳→空中吐环→落地冲击环
+    peepComboHpFrac       = 0.5,    -- m1.30：连招触发血量线（0.5 = 一半以下，用户指定）
+    peepComboRingCount    = 8,      -- m1.30：空中吐环弹数（均分 360°）
+    peepComboRingSpeed    = 6,      -- m1.30：环弹速度（px/帧）
     -- ---- 攻击节奏 ----
     attackIdleFrames      = 240,    -- 攻击间隔（240帧=8秒，从上一次窗口结束起算）
                                     -- ⚠ M1 校准期预计压到 150（5秒），先保守取 240 便于观察
@@ -774,6 +781,49 @@ local function firePeepLob(peep, p)
     log("peep lob fired f=%d bolts=%d", frame(), CFG.peepLobCount)
 end
 
+-- m1.30：召唤眼旧泪弹射击（eyeShooterLaser=false 时的回退路径）
+local function fireEyeTear(npc, p)
+    local params = ProjectileParams()
+    params.VelocityMulti = 1
+    params.Scale = 1.5
+    params.GridCollision = false
+    params.Variant = CFG.volleyBoltVariant
+    params.Color = Color(0.5, 0.9, 0.4, 1, 0, 0, 0)  -- 吐根酊绿（用户参考色）
+    local dir = p.Position - npc.Position
+    if dir:Length() < 1 then dir = Vector(1, 0) end
+    dir = dir:Normalized()
+    local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
+    npc:FireProjectiles(npc.Position, dir * CFG.eyeShooterSpeed, mode, params)
+end
+
+-- m1.30（B 三段连招第②段）：空中吐环——8 发均分 360°、轻微下坠，落地前散开接冲击环
+local function firePeepRing(npc)
+    local origin = npc.Position + HEAD_OFFSET
+    local params = ProjectileParams()
+    params.VelocityMulti = 1
+    params.Scale = 1.5
+    params.GridCollision = false
+    params.Variant = CFG.volleyBoltVariant
+    params.Color = Color(0.5, 0.9, 0.4, 1, 0, 0, 0)  -- 吐根酊绿
+    params.FallingSpeedModifier = -2
+    params.FallingAccelModifier = 0.15
+    local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
+    local n = CFG.peepComboRingCount
+    for k = 1, n do
+        local a = math.rad((k - 1) * (360 / n))
+        npc:FireProjectiles(origin, Vector(math.cos(a), math.sin(a)) * CFG.peepComboRingSpeed, mode, params)
+    end
+    -- 触碰伤害统一 2（引擎默认 3.5 偏痛）
+    for _, ent in ipairs(Isaac.FindInRadius(origin, 80, EntityPartition.PROJECTILE)) do
+        local pr = ent:ToProjectile()
+        if pr and pr.Variant == CFG.volleyBoltVariant and not pr:GetData().isPeepRing then
+            pr.CollisionDamage = CFG.volleyDamage
+            pr:GetData().isPeepRing = true
+        end
+    end
+    log("peep combo ring f=%d bolts=%d", frame(), n)
+end
+
 -- m1.29：天降血雨——5 发爆炸泪弹从天而降砸向玩家（含随机散布）。
 -- 实现：FireProjectiles 出膛（水平速度 = (落点-出生点)/飞行帧数，先验计算），
 -- 随即抬高 Height/清 FallingSpeed/设 FallingAcceleration → 挂空下落 →
@@ -1404,18 +1454,23 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
             sd.eyeShootT = CFG.eyeShooterInterval
             local p = nearestPlayer(npc)
             if p then
-                local params = ProjectileParams()
-                params.VelocityMulti = 1
-                params.Scale = 1.5
-                params.GridCollision = false
-                params.Variant = CFG.volleyBoltVariant
-                params.Color = Color(0.5, 0.9, 0.4, 1, 0, 0, 0)  -- 吐根酊绿（用户参考色）
-                local dir = p.Position - npc.Position
-                if dir:Length() < 1 then dir = Vector(1, 0) end
-                dir = dir:Normalized()
-                local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
-                npc:FireProjectiles(npc.Position, dir * CFG.eyeShooterSpeed, mode, params)
-                log("eye shooter fire f=%d type=%s", frame(), entDesc(npc))
+                if CFG.eyeShooterLaser then
+                    -- m1.30（A 科技眼激光）：细红激光朝玩家闪一记（静态束，横向走位可躲）
+                    local angle = (p.Position - npc.Position):GetAngleDegrees()
+                    local okL, laser = pcall(EntityLaser.ShootAngle,
+                        LaserVariant.THIN_RED, npc.Position, angle,
+                        CFG.eyeShooterLaserFrames, Vector.Zero, npc)
+                    if okL and laser then
+                        laser.CollisionDamage = CFG.eyeShooterDamage
+                        log("eye laser fire f=%d type=%s angle=%.1f", frame(), entDesc(npc), angle)
+                    else
+                        log("WARN: eye laser spawn failed f=%d (%s) -> tear fallback",
+                            frame(), tostring(laser))
+                        fireEyeTear(npc, p)
+                    end
+                else
+                    fireEyeTear(npc, p)
+                end
             end
         end
     end
@@ -1433,6 +1488,12 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
                 landFrame = fr
                 if not ppd.peepJumpTrack then
                     ppd.peepJumpTrack = true
+                    -- m1.30（B 三段连招第②段）：进入下落 = 空中吐环
+                    --（血量≤peepComboHpFrac 后每次跳跃触发；第③段落地冲击环走原有 peep shock）
+                    if CFG.peepComboEnabled
+                       and (npc.HitPoints or 0) <= CFG.peepFormHp * CFG.peepComboHpFrac then
+                        firePeepRing(npc)
+                    end
                 elseif (ppd.peepJumpPrevFrame or 0) < CFG.jumpLandFrame and fr >= CFG.jumpLandFrame then
                     landedNow = true
                 end
@@ -2106,7 +2167,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.29: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.30: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
