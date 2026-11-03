@@ -1431,7 +1431,24 @@ eye spawned`，日志齐）但 **Bloat 永不登场**；②原版 Peep 降血阈
 | D | 血雨·追踪版 | 道具 Ipecac 强化 | 天降血雨落点改为**实时跟随玩家**（每发都落在玩家当前位置，压迫走位） | 低 |
 | E | 爆裂吐根大弹 | 道具 Ipecac + Cricket's Body | 定时抛 1 发**大号**吐根弹（Scale 3）落地大爆炸，单发高威胁替换多发小弹 | 低 |
 
-（2026-11-02，与 mod 代码无关但会影响下一轮排障）
+### 10.36 m1.30：A 科技眼激光 + B 血量过半三段连招（2026-11-03，待实测）
+
+**用户挑选**：菜单 A（科技眼激光）+ B（三段连招，血量降到一半以下释放）。
+**诊断留档**：上一轮"没有天降血雨"= **游戏未重启**（日志实锤 m1.28 在跑：满屏 `peep lob
+fired bolts=3`、零 `peep rain`、零 mod 报错）。本次部署后**一次重启**同时生效 m1.29 血雨 + m1.30。
+
+**A 科技眼激光**：召唤眼射击从泪弹升级为 THIN_RED 激光（Technology 观感）——
+`ShootAngle(THIN_RED, eye.Position, angle, 10帧, Vector.Zero, eye)` 朝玩家闪一记，
+静态束横向走位可躲；Spawn 失败 pcall 回退旧泪弹（`fireEyeTear` 抽出复用）；
+`eyeShooterLaser=false` 可切回泪弹。
+
+**B 三段连招**：血量 ≤ `peepFormHp × peepComboHpFrac(0.5)` 后**每次跳跃**升级为
+跳 → 空中吐环（`firePeepRing`：8 发均分 360°、轻微下坠、触碰 2，进入 JumpDown 第一帧触发）
+→ 落地冲击环（原有 peep shock）。血量回升不会关（阈值单向，实测无此场景）。
+
+**部署**：md5 `7fac3c06`（2,178 行）src==dst；git 208c428。**Lua 需重启游戏生效。**
+
+（2026-11-03，与 mod 代码无关但会影响下一轮排障）
 
 - **⚠ 回滚锚点已失效**：m1.1 的 main.lua（`0155687561b7db7d9c18fe334527c952`，43,900B）在游戏目录被 m1.2 覆盖，
   而 `mods/bloat_apocalypse/` **至今 untracked** → 仓库里没有它。**现在唯一的 m1.2 存世副本 = 工作树那份**，
