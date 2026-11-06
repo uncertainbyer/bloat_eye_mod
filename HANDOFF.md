@@ -1,21 +1,21 @@
-# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-03 深夜收尾：**m1.30 已部署，明天（11-04）实测——血雨 / 科技眼激光 / 三段连招 / 收尾环 18/18，判据 §0.3**；新对话从 §〇 接手；两个已发布 mod 无待办）
+# Bloat 两个独立 mod + 终极 Boss 立项（2026-11-07：**m1.31 已部署（675ab78：血雨激活修复 + 眼激光两段式预警 + 连招环 x1.5 + 换档召蝇）——待实测**；新对话从 §〇 接手；两个已发布 mod 无待办）
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.36）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.37）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
-## 〇、交接快照（2026-11-03 收尾刷新，**新对话先读这一节**）
+## 〇、交接快照（2026-11-07 收尾刷新，**新对话先读这一节**）
 
-**一句话**：`mods/bloat_apocalypse` 当前 = **m1.30（M1.5：Peep 技能组=落地冲击环/科技眼激光/天降血雨/血量过半三段连招，待实测）**。
-**待实测**（一次重启全生效）：天降血雨 + 科技眼激光 + 三段连招 + 复核收尾环 18/18（判据 §0.3）。
+**一句话**：`mods/bloat_apocalypse` 当前 = **m1.31（m1.30 实测反馈四修：血雨激活/眼激光两段式/连招环 x1.5/换档召蝇，待实测）**。
+**待实测**（判据 §0.3）：天降血雨 + 眼激光两段式 + 连招环射程 + 换档苍蝇 + 收尾环 18/18。
 多写入者事故留档见 §10.13；**bloat_apocalypse/main.lua 归新对话独家负责**。
 
 ### 0.1 部署态（本会话核实）
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.29 已部署**（配平 359/359、双闸门过、md5 `1e60ee5b`）；双形态已实测；回退链 m1.28=`1e38d0a0` / m1.27=`02c93863` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.31 已部署**（配平 370/370、双闸门过、md5 `74fdd020`）；**待实测**；回退链 m1.30=`7fac3c06` / m1.29=`1e60ee5b` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -27,15 +27,18 @@
 
 ### 0.3 当前待办（按优先级）
 
-1. **实测 m1.29+m1.30（一次重启全生效）**：①天降血雨（`peep rain fired ... drops=5/5`，
-   落地 `ring boom ok=true`；`drops=0/5` 有 WARN = 成员缺失报我换方案）；②**科技眼激光**
-   （`eye laser fire ... angle=..`，细红激光闪 10 帧横向可躲；失败有 WARN+泪弹回退）；
-   ③**三段连招**：血量 ≤3500/2 后每次跳跃 = 跳→空中 8 发环形泪弹（`peep combo ring
-   bolts=8`）→ 落地冲击环（`peep shock`）；④Bloat 阶段收尾环 `ring boom ok=true` ×18。
-2. **M1.5 打磨候选**：换体演出细化；技能数值校准（`peepRain*`/`peepCombo*` 等 CFG 键）。
+1. **实测 m1.31（判据全列）**：①**天降血雨**（终于激活——m1.29 根因=`peepLobEnabled` 忘关，
+   `if` 恒真导致雨分支不可达；`peep rain fired ... drops=5/5` + 落地 `ring boom ok=true`；
+   `drops=0/5` 有 WARN = 成员缺失报我换方案）；②**科技眼激光两段式**：`eye laser warn ...`
+   （0.66 秒无害预警线）→ `eye laser fire`（同角度真激光）——先躲开线再打，间隔 4 秒；
+   ③**连招环射程 x1.5**：`peep combo ring bolts=8` 环弹飞 ≈240px（原 160）；④**换档苍蝇**：
+   `tier up` 时 `bloat fly spawn` ×2（Attack Fly 3.43 绕体骚扰）；⑤**收尾环 18/18**
+   （`ring boom ok=true` ×18 零 WARN）。
+2. **M1.5 打磨候选**：换体演出细化；技能数值校准（`peepRain*`/`peepCombo*`/`eyeShooter*` 等 CFG 键）。
 3. **M4 前置探路**（PLAN §四·补 ④）：自定义挑战 + 自定义房间支持验证。
 4. **等拍板**：④ 月蛭砍不砍（简化版方案已给）、数值加压、metadata/发布（发布须用户明说）。
 5. 顺手回归：普通 68.1.0 直写路径（m00014，用户置后）。
+6. 挂起小项：幻影矢双递减怪癖（节奏快一倍，用户已认可）；绿 boss 原版泪弹被误标 isVolley（§10.27）。
 
 ### 0.4 等用户拍板（两条）
 
@@ -45,14 +48,14 @@
 ### 0.5 只读自检（期望值）
 
 ```powershell
-python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 359/359 + 7 回调；sweep 126/126；ring 27/27）
+python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 370/370 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 c4f31ae 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 675ab78 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `1e60ee5b`（2,117 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `74fdd020`（2,200 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m129.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m131.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1431,11 +1434,14 @@ eye spawned`，日志齐）但 **Bloat 永不登场**；②原版 Peep 降血阈
 | D | 血雨·追踪版 | 道具 Ipecac 强化 | 天降血雨落点改为**实时跟随玩家**（每发都落在玩家当前位置，压迫走位） | 低 |
 | E | 爆裂吐根大弹 | 道具 Ipecac + Cricket's Body | 定时抛 1 发**大号**吐根弹（Scale 3）落地大爆炸，单发高威胁替换多发小弹 | 低 |
 
-### 10.36 m1.30：A 科技眼激光 + B 血量过半三段连招（2026-11-03，待实测）
+### 10.36 m1.30：A 科技眼激光 + B 血量过半三段连招（2026-11-03，**实测：激光不好躲、连招环射程不足、血雨没出现 → 全部进 m1.31**）
 
 **用户挑选**：菜单 A（科技眼激光）+ B（三段连招，血量降到一半以下释放）。
-**诊断留档**：上一轮"没有天降血雨"= **游戏未重启**（日志实锤 m1.28 在跑：满屏 `peep lob
-fired bolts=3`、零 `peep rain`、零 mod 报错）。本次部署后**一次重启**同时生效 m1.29 血雨 + m1.30。
+**实测反馈（log_20261107-000358）**：①科技眼激光不好躲（瞬发无预警）；②天降血雨没出现；
+③连招环射程不足；④Bloat 换档召唤的两只眼睛没用。诊断：血雨没出现 = **游戏已重启但
+`peepLobEnabled` 还是 true**（m1.29 加雨键时忘改）——`if peepLobEnabled` 恒真，雨分支不可达，
+旧抛射打了 24 轮（`peep lob fired` ×24）。激光/连招/震波均正常工作。
+**全部修复进 m1.31（见下节）**。
 
 **A 科技眼激光**：召唤眼射击从泪弹升级为 THIN_RED 激光（Technology 观感）——
 `ShootAngle(THIN_RED, eye.Position, angle, 10帧, Vector.Zero, eye)` 朝玩家闪一记，
@@ -1449,6 +1455,21 @@ fired bolts=3`、零 `peep rain`、零 mod 报错）。本次部署后**一次�
 **部署**：md5 `7fac3c06`（2,178 行）src==dst；git 208c428。**Lua 需重启游戏生效。**
 
 （2026-11-03，与 mod 代码无关但会影响下一轮排障）
+
+### 10.37 m1.31：实测反馈四修（2026-11-07，待实测）
+
+**① 血雨激活**：`peepLobEnabled true→false`（根因见 §10.36 诊断）；`peepLobEnabled=true` 可切回旧抛射。
+**② 眼激光两段式预警**（好躲化）：射击改两段——先**无害预警激光**（THIN_RED，`CollisionDamage=0`
++ `isAim` 标记 → TAKE_DMG ① + POST_LASER_UPDATE ③ 双重钉零）20 帧（≈0.66 秒），到点后**同角度**
+真激光（10 帧，伤害 2）；间隔 90→120 帧。状态机：`eyeLaserAt/eyeLaserAngle` 存于眼数据。
+**③ 连招环射程 x1.5**：firePeepRing 下落参数改 CFG——`peepComboRingLobUp=-3` /
+`peepComboRingLobAccel=0.1`（飞行 ≈40 帧 ≈ 240px = 原 160px 的 1.5 倍；速度 6 不变仍可躲）。
+**④ Bloat 换档召蝇**（替换"召唤眼+环"的低威胁组合）：tier up（66%/33%）时各召 2 只
+**攻击苍蝇**（`Isaac.Spawn(3, 43, 0)`——entities2 实证 Attack Fly = 003.043），vanilla AI
+零代码持续骚扰；`bloatFliesEnabled/bloatFlyCount/bloatFlyType/bloatFlyVariant` 全 CFG。
+**部署**：md5 `74fdd020`（2,200 行）src==dst；git 675ab78。**Lua 需重启游戏生效。**
+
+（2026-11-07，与 mod 代码无关但会影响下一轮排障）
 
 - **⚠ 回滚锚点已失效**：m1.1 的 main.lua（`0155687561b7db7d9c18fe334527c952`，43,900B）在游戏目录被 m1.2 覆盖，
   而 `mods/bloat_apocalypse/` **至今 untracked** → 仓库里没有它。**现在唯一的 m1.2 存世副本 = 工作树那份**，
