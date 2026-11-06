@@ -106,7 +106,7 @@ local CFG = {
     -- ---- M1.5：Peep 阶段技能（m1.28） ----
     peepShockEnabled      = true,   -- Peep 跳跃落地 → 冲击环（复用环爆驱动）
     peepRingMaxRadius     = 180,    -- Peep 冲击环最大半径（Bloat 260，小一圈）
-    peepLobEnabled        = true,   -- Peep 定时吐根酊抛射
+    peepLobEnabled        = false,  -- m1.31：已被天降血雨替换（血雨 elseif 依赖此值为 false）；true 可切回
     peepLobInterval       = 150,    -- 抛射间隔（150帧=5秒）
     peepLobCount          = 3,      -- 每轮弹数（±10° 小扇形）
     peepLobSpreadDeg      = 10,     -- 扇形半张角
@@ -115,16 +115,24 @@ local CFG = {
     peepLobAccel          = 0.3,    -- 下落加速度
     peepLobDamage         = 2,      -- 触碰/爆炸伤害
     eyeShooterEnabled     = true,   -- m1.26：Peep 召唤眼（68.10.x）会朝玩家吐泪弹
-    eyeShooterInterval    = 90,     -- m1.26：每只眼的射击间隔（90帧=3秒）
+    eyeShooterInterval    = 120,    -- m1.31：射击间隔（120帧=4秒；90 实测不好躲）
     eyeShooterSpeed       = 7,      -- m1.26：泪弹速度（px/帧）
     eyeShooterDamage      = 2,      -- m1.26：泪弹伤害
     eyeShooterLaser       = true,   -- m1.30（A 科技眼激光）：射击=THIN_RED 激光；false = 旧泪弹
     eyeShooterLaserFrames = 10,     -- m1.30：激光持续帧数（10帧≈0.33秒闪光，静态可横向躲）
+    eyeShooterWarnFrames  = 20,     -- m1.31：预警激光帧数（20帧≈0.66秒，isAim=无害）
 
     peepComboEnabled      = true,   -- m1.30（B 三段连招）：血量≤线后跳跃=跳→空中吐环→落地冲击环
     peepComboHpFrac       = 0.5,    -- m1.30：连招触发血量线（0.5 = 一半以下，用户指定）
     peepComboRingCount    = 8,      -- m1.30：空中吐环弹数（均分 360°）
     peepComboRingSpeed    = 6,      -- m1.30：环弹速度（px/帧）
+    peepComboRingLobUp    = -3,     -- m1.31：环弹上抛（飞行 ≈40 帧 ≈ 240px = 原 1.5 倍）
+    peepComboRingLobAccel = 0.1,    -- m1.31：环弹下落加速度
+
+    bloatFliesEnabled     = true,   -- m1.31（Bloat 换档技能）：召唤攻击苍蝇
+    bloatFlyCount         = 2,      -- m1.31：每次换档召唤数
+    bloatFlyType          = 3,      -- m1.31：Attack Fly（entities2: 003.043）
+    bloatFlyVariant       = 43,     -- m1.31：Attack Fly variant
     -- ---- 攻击节奏 ----
     attackIdleFrames      = 240,    -- 攻击间隔（240帧=8秒，从上一次窗口结束起算）
                                     -- ⚠ M1 校准期预计压到 150（5秒），先保守取 240 便于观察
@@ -805,8 +813,8 @@ local function firePeepRing(npc)
     params.GridCollision = false
     params.Variant = CFG.volleyBoltVariant
     params.Color = Color(0.5, 0.9, 0.4, 1, 0, 0, 0)  -- 吐根酊绿
-    params.FallingSpeedModifier = -2
-    params.FallingAccelModifier = 0.15
+    params.FallingSpeedModifier = CFG.peepComboRingLobUp
+    params.FallingAccelModifier = CFG.peepComboRingLobAccel
     local mode = (ProjectileMode and ProjectileMode.PROJECTILE_MOVE) or 1
     local n = CFG.peepComboRingCount
     for k = 1, n do
@@ -1449,27 +1457,32 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
     if CFG.eyeShooterEnabled and npc.Type == BOSS_TYPE and npc.Variant == 10
        and npc:GetData().apoEyeShooter then
         local sd = npc:GetData()
+        -- m1.31：两段式——预警激光（无害，isAim → TAKE_DMG 拦截）到点后同角度真激光
+        if sd.eyeLaserAt and frame() - sd.eyeLaserAt >= CFG.eyeShooterWarnFrames then
+            local okL, laser = pcall(EntityLaser.ShootAngle,
+                LaserVariant.THIN_RED, npc.Position, sd.eyeLaserAngle,
+                CFG.eyeShooterLaserFrames, Vector.Zero, npc)
+            if okL and laser then
+                laser.CollisionDamage = CFG.eyeShooterDamage
+                log("eye laser fire f=%d angle=%.1f", frame(), sd.eyeLaserAngle)
+            end
+            sd.eyeLaserAt = nil
+        end
         sd.eyeShootT = (sd.eyeShootT or CFG.eyeShooterInterval) - 1
         if sd.eyeShootT <= 0 then
             sd.eyeShootT = CFG.eyeShooterInterval
             local p = nearestPlayer(npc)
             if p then
-                if CFG.eyeShooterLaser then
-                    -- m1.30（A 科技眼激光）：细红激光朝玩家闪一记（静态束，横向走位可躲）
-                    local angle = (p.Position - npc.Position):GetAngleDegrees()
-                    local okL, laser = pcall(EntityLaser.ShootAngle,
-                        LaserVariant.THIN_RED, npc.Position, angle,
-                        CFG.eyeShooterLaserFrames, Vector.Zero, npc)
-                    if okL and laser then
-                        laser.CollisionDamage = CFG.eyeShooterDamage
-                        log("eye laser fire f=%d type=%s angle=%.1f", frame(), entDesc(npc), angle)
-                    else
-                        log("WARN: eye laser spawn failed f=%d (%s) -> tear fallback",
-                            frame(), tostring(laser))
-                        fireEyeTear(npc, p)
-                    end
-                else
-                    fireEyeTear(npc, p)
+                local angle = (p.Position - npc.Position):GetAngleDegrees()
+                local okW, warn = pcall(EntityLaser.ShootAngle,
+                    LaserVariant.THIN_RED, npc.Position, angle,
+                    CFG.eyeShooterWarnFrames, Vector.Zero, npc)
+                if okW and warn then
+                    warn.CollisionDamage = 0
+                    warn:GetData().isAim = true   -- 预警期无害（TAKE_DMG ① + ③ 分支双保险）
+                    sd.eyeLaserAt = frame()
+                    sd.eyeLaserAngle = angle
+                    log("eye laser warn f=%d angle=%.1f", frame(), angle)
                 end
             end
         end
@@ -1588,6 +1601,15 @@ mod:AddCallback(ModCallbacks.MC_NPC_UPDATE, function(_, npc)
         d.hpTier = tier
         d.nextAttack = "burst"
         if d.sweepState == nil then d.idleT = math.min(d.idleT or 1, 1) end
+        -- m1.31：换档召唤攻击苍蝇（替换"召唤眼+环"的低威胁组合；Duke of Flies 观感）
+        if CFG.bloatFliesEnabled then
+            for k = 1, CFG.bloatFlyCount do
+                local fly = Isaac.Spawn(CFG.bloatFlyType, CFG.bloatFlyVariant, 0,
+                    npc.Position + Vector((k == 1) and -30 or 30, -20), Vector.Zero, npc)
+                log("bloat fly spawn f=%d tier=%d idx=%d type=%s",
+                    frame(), tier, k, entDesc(fly))
+            end
+        end
     end
 
     -- 小眼骚扰：独立计时（骚扰眼 SpawnerEntity=nil，不会被窗口压制误杀）
@@ -2167,7 +2189,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.30: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.31: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
