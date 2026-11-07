@@ -1837,6 +1837,14 @@ if ModCallbacks.MC_POST_UPDATE then
                     eye:Remove()
                 end
             end
+            -- m1.32：清理 Peep 阶段的原版召唤眼（68.10）——原版规则"眼随 Peep 死亡消亡"，
+            -- 我们是移除非死亡 → 手动清；否则无敌召唤眼会带科技激光塔进入整个 Bloat 战
+            for _, ent in ipairs(Isaac.FindByType(BOSS_TYPE, 10, -1)) do
+                local eye10 = ent:ToNPC()
+                if eye10 and eye10:GetData().apoEyeShooter then
+                    eye10:Remove()
+                end
+            end
             spawnBloatForm(pos)
             formSwap = nil
         end
@@ -2189,7 +2197,7 @@ else
     log("WARN: EntityFlag table missing entirely -> FLAG_INVULN fallback 1<<34 in effect")
 end
 
-log("loaded (v0.1.0-m1.31: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
+log("loaded (v0.1.0-m1.32: apocalypse[sweep idle=%d lasers=%d arc=%d offset=%d gap=%d charge=%d fire=%d grace=%d dmg=%d beam=%d anim=%s pulse=%s aim=%s detach=%s hp=%d override=%s] gate[spd<=%.1f laser=%s anims=%s states=%s])",
     CFG.attackIdleFrames, CFG.sweepLaserCount, CFG.sweepArcDegrees, CFG.sweepAimOffset,
     CFG.sweepBeamGapDeg,
     CFG.sweepChargeFrames, CFG.sweepFireFrames, CFG.sweepGraceFrames, CFG.sweepDamage,
