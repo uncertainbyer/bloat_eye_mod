@@ -2,7 +2,7 @@
 
 > 给下一次会话用。可复用引擎知识在 `johnny_mod/REUSABLE-assets.md` §4.7/§4.8，  
 > 会话记忆键 `bloat-eye-maw-ring-mod.md`。本文只写"接手即用"的当前态；  
-> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.37）→ §八/§九（规划）。**
+> **接手顺序：§〇（交接快照：下一轮做什么 + 自检期望值）→ §十（实测现场，最新 10.38）→ §八/§九（规划）。**
 > §四 是旧 mod 的唯一顺手小事，其余历史段落只作留档。
 
 ## 〇、交接快照（2026-11-07 收尾刷新，**新对话先读这一节**）
@@ -15,7 +15,7 @@
 
 | mod | 游戏目录状态 | 备注 |
 | --- | --- | --- |
-| `mods/bloat_apocalypse` | ENABLED | **m1.31 已部署**（配平 370/370、双闸门过、md5 `74fdd020`）；**待实测**；回退链 m1.30=`7fac3c06` / m1.29=`1e60ee5b` |
+| `mods/bloat_apocalypse` | ENABLED | **m1.31 已部署**（配平 372/372、双闸门过、md5 `9622ba77`）；**待实测**；回退链 m1.31=`74fdd020` / m1.30=`7fac3c06` |
 | `mods/bloat_brimstone_sweep` | DISABLED（用户主动关） | 红线目录 |
 | `mods/bloat_eye_maw_ring` | ENABLED | 红线目录，一字节未改 |
 
@@ -50,12 +50,12 @@
 ```powershell
 python tools/check_lua.py            # 期望 CHECK-LUA=OK（apo 370/370 + 7 回调；sweep 126/126；ring 27/27）
 git status --porcelain=v1            # 期望 0 条（工作树干净）
-git rev-parse --short HEAD           # 期望 675ab78 或更新（HANDOFF 提交后顺延）
+git rev-parse --short HEAD           # 期望 43e2ddb 或更新（HANDOFF 提交后顺延）
 ```
 
-部署核对：游戏目录 apo main.lua md5 = `74fdd020`（2,200 行；⚠ 工作树文件实际为 CRLF/混合行尾，
+部署核对：游戏目录 apo main.lua md5 = `9622ba77`（2,208 行；⚠ 工作树文件实际为 CRLF/混合行尾，
 与旧交接注的"LF"不符——autocrlf 所致，运行无碍，md5 一致即部署正确）。语法闸门：python 包
-luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m131.*`；不是 exe）。
+luaparser 的 `ast.parse` 无异常 = OK（本轮证据 `artifacts/ast_apo_m132.*`；不是 exe）。
 日志快照：`python tools/save_log.py`。
 
 ### 0.6 红线（照 §九 原文，任何时候有效）
@@ -1468,6 +1468,26 @@ eye spawned`，日志齐）但 **Bloat 永不登场**；②原版 Peep 降血阈
 **攻击苍蝇**（`Isaac.Spawn(3, 43, 0)`——entities2 实证 Attack Fly = 003.043），vanilla AI
 零代码持续骚扰；`bloatFliesEnabled/bloatFlyCount/bloatFlyType/bloatFlyVariant` 全 CFG。
 **部署**：md5 `74fdd020`（2,200 行）src==dst；git 675ab78。**Lua 需重启游戏生效。**
+
+### 10.38 m1.32：原版 wiki 审视 + 换体清眼修复（2026-11-07，随 m1.31 待实测）
+
+**用户指示**：查原版 wiki 资料审视项目。**ima 知识库 MCP 本环境不可用 → 改用 WebSearch**
+（bindingofisaacrebirth.fandom.com）。
+
+**核对结论（与原版对齐或是拍板的刻意偏离，无需改）**：
+- 眼睛阈值 66%/33% = 原版 Peep 弹眼时机 ✓；原版 Peep Eye **无敌**、撞墙弹跳、挡泪弹、
+  随 Peep 死亡消亡（我们靠引擎原版行为 ✓）；
+- 原版 Bloat 450 基础血、**接触整颗心**、少预警眼激光+弹幕的"阴间"风格——我们的 3500/7500
+  是 PLAN 拍板的 Hush 量级放大（16.7×/16.7×），刻意偏离 ✓；
+- **Bloat 无护甲**（entities2 068.001 无 armor 字段）→ 7500 全额有效，REUSABLE §4.49 的
+  伤害削减规则不干扰——数值加压时**直接加 HP 即可**；
+- 原版边缘案例（一击从 >66% 打穿到 <33% 只弹一只眼）：我们的 tier 跳变逻辑同样只触发一次 ✓。
+
+**发现并修复 1 处**：原版规则"眼随 Peep 死亡消亡"在我们这里失效——换体时 Peep 是
+**移除**不是死亡 → 两只武装了科技激光的**无敌召唤眼（68.10）会永久活到整个 Bloat 战**
+（m1.30 激光化后=两座不可杀激光塔，威胁失控）。**修**：换体完成时移除所有
+`apoEyeShooter` 标记的 68.10（Peep 阶段内照常保留——激光塔是序章技能的一部分）。
+**部署**：md5 `9622ba77`（2,208 行）src==dst；git 43e2ddb。**Lua 需重启游戏生效。**
 
 （2026-11-07，与 mod 代码无关但会影响下一轮排障）
 
